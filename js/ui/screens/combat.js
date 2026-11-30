@@ -31,6 +31,8 @@ import { openMenu } from '../sheets/menu.js';
 const FEET = 342;
 const PACE = { slow: 2.2, normal: 1.6, fast: 0.85 };
 const pace = () => PACE[app.settings.battleSpeed] || PACE.normal;
+/** With "Speed up" off, each blow waits for a button press before the next one lands. */
+const autoPlay = () => !!app.settings.battleAuto;
 /** How long each event lingers, and how long before a blow lands. */
 const STEP = () => Math.round(520 * pace());
 const HIT = () => Math.round(170 * Math.min(pace(), 1.5));
@@ -57,6 +59,7 @@ export const combatScreen = {
     this.pending = null;
     this.queue = [];
     this.playing = false;
+    this.awaiting = false;
     this.logLine = '';
     this.lastTip = null;
     const boss = this.c.kind === 'boss';
@@ -238,6 +241,7 @@ export const combatScreen = {
 
   playNext() {
     clearTimeout(this.timer);
+    this.awaiting = false;
     // hold the action while a menu is open
     if (app.sheet) {
       this.timer = setTimeout(() => this.playNext(), 200);
@@ -250,12 +254,37 @@ export const combatScreen = {
       return;
     }
     const wait = this.animate(ev);
-    this.sync();
-    this.timer = setTimeout(() => this.playNext(), wait);
+    if (autoPlay()) {
+      this.sync();
+      this.timer = setTimeout(() => this.playNext(), wait);
+    } else {
+      // step mode: the blow plays out, then waits for the player
+      this.awaiting = true;
+      this.sync();
+    }
   },
 
   skipAhead() {
     if (this.playing) this.playNext();
+  },
+
+  /** Toggle "Speed up": blows play out on their own instead of one press at a time. */
+  toggleSpeedUp() {
+    app.settings.battleAuto = !app.settings.battleAuto;
+    app.saveSettings();
+    if (this.playing && autoPlay() && this.awaiting) {
+      this.awaiting = false;
+      this.timer = setTimeout(() => this.playNext(), Math.round(STEP() / 2));
+    }
+    this.sync();
+  },
+
+  speedUpButton() {
+    const on = autoPlay();
+    return btn(on ? 'Speed up ●' : 'Speed up', () => this.toggleSpeedUp(), {
+      cls: `tiny ghost${on ? ' selected' : ''}`,
+      title: on ? 'Blows play out by themselves (S to turn off)' : 'Let blows play out by themselves instead of one press at a time (S)',
+    });
   },
 
   canSave() {
@@ -530,6 +559,14 @@ export const combatScreen = {
           'div.panel.command',
           h('div.who', h('h3', `Round ${c.round}`), h('div.sub', this.playing ? 'Everything happens at once — one blow at a time.' : '')),
           h('div.acts', h('div.hint', { style: { fontSize: '19px', color: 'var(--ink)', lineHeight: 1.4 } }, this.logLine || '…')),
+          this.playing
+            ? h(
+                'div.row.playback',
+                this.speedUpButton(),
+                h('div.spacer'),
+                autoPlay() ? null : btn(this.queue.length ? 'Next' : 'Done', () => this.skipAhead(), { cls: 'primary small', key: '↵' }),
+              )
+            : null,
         ),
       );
     }
@@ -983,6 +1020,9 @@ export const combatScreen = {
       if (e.key === 'Enter' || e.key === ' ') {
         e.preventDefault();
         this.skipAhead();
+      } else if (e.key.toLowerCase() === 's' && !e.ctrlKey && !e.metaKey) {
+        e.preventDefault();
+        this.toggleSpeedUp();
       }
       return;
     }

@@ -78,6 +78,16 @@ export function openSettings(extra = []) {
           ),
           h('span'),
         ),
+        h(
+          'div.settings-row',
+          h('span', 'Speed up battles'),
+          btn(app.settings.battleAuto ? 'On' : 'Off', () => {
+            app.settings.battleAuto = !app.settings.battleAuto;
+            app.saveSettings();
+            app.refreshSheet();
+          }, { cls: `small${app.settings.battleAuto ? ' selected' : ''}`, title: 'On: blows play out by themselves. Off: press Next (Enter) for each one.' }),
+          h('span'),
+        ),
         extra,
       ),
       h('div.sheet-foot', h('span.faint', { style: { fontSize: '13px' } }, 'Your journey saves itself in town and when you set out.'), h('div.spacer'), btn('Close', close, { cls: 'small' })),

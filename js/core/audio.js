@@ -171,6 +171,44 @@ const TRACKS = {
   },
 };
 
+/**
+ * Dialogue voices: each speaker has their own typing tone, played as their line types out.
+ * `pitch` is in Hz; `steps` are semitone offsets picked from the character being typed, so a
+ * line always "says" the same tune. `every` is how many letters pass between sounds.
+ */
+export const VOICES = {
+  // Alice: clear, curious, a little musical.
+  alice: { wave: 'triangle', pitch: 620, steps: [0, 2, 4, 7, 9], decay: 0.05, gain: 0.07, every: 3 },
+  // Mitzi: high, bubbly, quick and lilting upward.
+  mitzi: { wave: 'sine', pitch: 940, steps: [0, 4, 7, 12, 9, 5], decay: 0.045, gain: 0.08, slide: 1.18, every: 2 },
+  // Victoria: firm and level, a clipped reed.
+  victoria: { wave: 'square', pitch: 440, steps: [0, 2, 3], decay: 0.045, gain: 0.03, filter: 1500, slide: 0.95, every: 3 },
+  // Hestia: low, ringing, churchly; each syllable hangs in the air.
+  hestia: { wave: 'sine', pitch: 300, steps: [0, 7, 5], decay: 0.2, gain: 0.07, partials: [[2.76, 0.35], [5.4, 0.12]], verb: true, every: 4 },
+  // Charon: dry, droll, falling off at the end of each word.
+  charon: { wave: 'square', pitch: 270, steps: [0, 3, 5, -2], decay: 0.06, gain: 0.035, filter: 1100, slide: 0.82, every: 3 },
+  // Thugs: a gruff low growl.
+  thug: { wave: 'sawtooth', pitch: 125, steps: [0, 1, -2], decay: 0.08, gain: 0.05, filter: 650, slide: 0.7, grit: 0.05, every: 3 },
+  // Horace: clockwork. Tick, tock, and a thin tone under it.
+  smith: { wave: 'triangle', pitch: 520, steps: [0], decay: 0.03, gain: 0.03, tick: 0.14, every: 3 },
+  // Bede: warm, slow, unhurried as the milk road.
+  carter: { wave: 'triangle', pitch: 190, steps: [0, 2, 5, 3], decay: 0.1, gain: 0.08, slide: 1.04, every: 4 },
+  // The flock: many voices saying one thing, slightly out of tune.
+  flock: { wave: 'sine', pitch: 392, steps: [0, 0, 2], decay: 0.12, gain: 0.035, chorus: [0, 7, 12], verb: true, every: 4 },
+  // Narration: a soft, papery typewriter tap.
+  narrator: { tap: 0.05, every: 3 },
+  // System text: the plain old blip.
+  system: { wave: 'square', pitch: 1200, steps: [0, 1, 2], decay: 0.025, gain: 0.012, every: 3 },
+};
+
+/** How each mood bends a voice: semitones, gain and an extra slide. */
+const MOOD_VOICE = {
+  happy: { semi: 2, gain: 1, slide: 1.06 },
+  sad: { semi: -3, gain: 0.75, slide: 0.94, decay: 1.4 },
+  angry: { semi: -2, gain: 1.25, slide: 0.88, wave: 'sawtooth' },
+  shock: { semi: 4, gain: 1.1, slide: 1.12 },
+};
+
 class Audio {
   constructor() {
     this.ctx = null;
@@ -374,6 +412,59 @@ class Audio {
     g.connect(this.musicBus);
     src.start(t);
     src.stop(t + dur);
+  }
+
+  // ─── dialogue voices ─────────────────────────────────────────────────────
+  /** One syllable of a speaker's typing voice. `ch` is the letter just typed. */
+  speak(who, ch = 'a', mood = null) {
+    if (!this.ctx || this.prefs.muted) return;
+    const v = VOICES[who] || VOICES.system;
+    const t = this.ctx.currentTime + 0.005;
+    if (v.tap) {
+      this.click(t, v.tap, 1800 + (ch.charCodeAt(0) % 5) * 120, this.sfxBus);
+      return;
+    }
+    const m = MOOD_VOICE[mood] || {};
+    const code = ch.toLowerCase().charCodeAt(0) || 0;
+    const semi = v.steps[code % v.steps.length] + (m.semi || 0) + (ch === '?' ? 3 : 0);
+    const freq = v.pitch * Math.pow(2, semi / 12);
+    const decay = v.decay * (m.decay || 1);
+    const gain = v.gain * (m.gain || 1);
+    const slide = (v.slide || 1) * (m.slide || 1);
+    // Anger reddens a voice only where it was soft to begin with.
+    const wave = m.wave && v.wave !== 'square' ? m.wave : v.wave;
+    const tone = (f, g) => {
+      const o = this.ctx.createOscillator();
+      o.type = wave;
+      o.frequency.setValueAtTime(f, t);
+      if (slide !== 1) o.frequency.exponentialRampToValueAtTime(f * slide, t + decay);
+      const env = this.ctx.createGain();
+      env.gain.setValueAtTime(0, t);
+      env.gain.linearRampToValueAtTime(g, t + 0.004);
+      env.gain.exponentialRampToValueAtTime(0.0001, t + decay);
+      let node = o;
+      const cut = v.filter || (wave === 'sawtooth' ? 1400 : 0);
+      if (cut) {
+        const f2 = this.ctx.createBiquadFilter();
+        f2.type = 'lowpass';
+        f2.frequency.value = cut;
+        o.connect(f2);
+        node = f2;
+      }
+      node.connect(env);
+      env.connect(this.sfxBus);
+      if (v.verb) env.connect(this.verb);
+      o.start(t);
+      o.stop(t + decay + 0.03);
+    };
+    if (v.chorus) v.chorus.forEach((s, i) => tone(freq * Math.pow(2, s / 12) * (1 + (i - 1) * 0.006), gain));
+    else tone(freq, gain);
+    if (v.partials) for (const [mul, g] of v.partials) tone(freq * mul, gain * g);
+    if (v.grit) this.click(t, v.grit, 500, this.sfxBus);
+    if (v.tick) {
+      this.tock = !this.tock;
+      this.click(t, v.tick, this.tock ? 3200 : 2300, this.sfxBus);
+    }
   }
 
   // ─── effects ─────────────────────────────────────────────────────────────

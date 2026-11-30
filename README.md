@@ -16,7 +16,7 @@ npm start
 
 Then open <http://localhost:4173>.
 
-Everything is self-contained: no build step, no dependencies, fonts are bundled, and the music and sound effects are synthesized live.
+Everything is self-contained: no build step, no dependencies, fonts are bundled, and the music, sound effects and each character's dialogue voice are synthesized live.
 
 ## How it plays
 
@@ -65,9 +65,9 @@ Everything can be played with the mouse or with the keyboard alone.
 | Gehenna | **1–5** Inn · Pub · Church · Smithy · Clinic · **M** leave town · **P** party · **N** notebook |
 | Map | **← → ↑ ↓** pick a destination · **Enter** set out · **B** back |
 | Trail | **Enter** continue (conversations start on their own) · **P** · **N** |
-| Combat | **V** then a number: glimpse an enemy · **1–5** Strike / Guard / Item / Wait / Study, then the enemy's (or ally's) number · **G** cycle gem · **X** then a number: examine · **Tab** next member · **Backspace** cancel · **Enter** end turn, or skip ahead while blows land |
+| Combat | **V** then a number: glimpse an enemy · **1–5** Strike / Guard / Item / Wait / Study, then the enemy's (or ally's) number · **G** cycle gem · **X** then a number: examine · **Tab** next member · **Backspace** cancel · **Enter** end turn, then **Enter / Space** for each blow as it lands · **S** speed up (blows play out by themselves) |
 
-**Saving.** Open the menu with **Esc**. There are three slots plus the autosave, and you can save in town, on the trail, or mid-fight while giving orders. If the party falls, the watch can rewind you to the morning you set out. Battle speed and text speed are in Settings.
+**Saving.** Open the menu with **Esc**. There are three slots plus the autosave, and you can save in town, on the trail, or mid-fight while giving orders. If the party falls, the watch can rewind you to the morning you set out. Battle speed, *Speed up battles* and text speed are in Settings.
 
 ## Art
 

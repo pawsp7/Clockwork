@@ -1880,3 +1880,7 @@ body.debug-on #stage::after {
   border: 2px solid var(--edge);
   padding: 4px 6px;
 }
+.command .acts .playback {
+  margin-top: auto;
+  flex-wrap: nowrap;
+}

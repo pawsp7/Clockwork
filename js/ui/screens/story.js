@@ -4,7 +4,7 @@ import { drawScene, vignette, SW, SH } from '../../art/fx.js';
 import { portrait } from '../../art/portraits.js';
 import { drawCg } from '../../art/cgs.js';
 import { blit } from '../../art/pixel.js';
-import { audio } from '../../core/audio.js';
+import { audio, VOICES } from '../../core/audio.js';
 import { StoryRunner } from '../../game/story.js';
 import { SCENES } from '../../story/script.js';
 import { onSceneEnd } from '../flow.js';
@@ -117,7 +117,7 @@ export const storyScreen = {
       app.ui.append(this.feedback);
       this.feedback = null;
     }
-    this.type(text, step.text, box.querySelector('.advance'));
+    this.type(text, step.text, box.querySelector('.advance'), who, step.mood);
   },
 
   /** A chapter title card: a breath between acts. */
@@ -156,7 +156,7 @@ export const storyScreen = {
     return h(`div.nameplate${left ? '' : '.right'}`, { style: { color } }, name);
   },
 
-  type(el, str, arrow) {
+  type(el, str, arrow, who = 'system', mood = null) {
     clearInterval(this.typing?.timer);
     const cps = SPEED[app.settings.textSpeed] || SPEED.normal;
     const shown = h('span');
@@ -176,7 +176,9 @@ export const storyScreen = {
       i += 1;
       shown.textContent = str.slice(0, i);
       rest.textContent = str.slice(i);
-      if (i % 3 === 0 && str[i] !== ' ') audio.sfx('blip');
+      const every = (VOICES[who] || VOICES.system).every;
+      const ch = str[i - 1];
+      if (i % every === 0 && /[\p{L}\p{N}?]/u.test(ch)) audio.speak(who, ch, mood);
       if (i >= str.length) done();
     }, 1000 / cps);
     this.typing = { timer, done };
