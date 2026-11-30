@@ -1,6 +1,6 @@
 import { app } from './app.js';
 import { createState, saveGame, loadGame, clone, clearSaves, latestSave, migrate } from '../game/state.js';
-import { startExpedition, finishExpedition } from '../game/expedition.js';
+import { startExpedition, finishExpedition, peekNext, advance } from '../game/expedition.js';
 import { refreshQuests, mingle } from '../game/town.js';
 import { computeEnding } from '../game/endings.js';
 import { markTalk } from '../story/talks.js';
@@ -27,7 +27,7 @@ export function loadSlot(slot) {
   const s = app.state;
   if (s.combat && s.combat.phase === 'plan') return app.go('combat', {});
   s.combat = null;
-  if (s.expedition) return app.go('trail', { arriving: true });
+  if (s.expedition) return toTrail({ arriving: true });
   toTown();
 }
 
@@ -48,7 +48,7 @@ export function onSceneEnd(then) {
     case 'town':
       return toTown();
     case 'trail':
-      return app.go('trail');
+      return toTrail();
     case 'return':
       return returnFromExpedition();
     case 'ending':
@@ -72,7 +72,26 @@ export function depart(dungeonId) {
   const snapshot = startExpedition(s, dungeonId);
   saveGame(snapshot, 'rewind');
   saveGame(s, 'auto');
-  app.go('trail', { arriving: true });
+  toTrail({ arriving: true });
+}
+
+/**
+ * Back to the trail. When the next stop is a conversation, fade straight into it
+ * rather than flashing the trail map first; story stops cost nothing to walk to.
+ */
+export function toTrail(params = {}) {
+  const s = app.state;
+  if (peekNext(s)?.type === 'story') {
+    const ex = s.expedition;
+    if (ex.note) {
+      app.toast(ex.note, false);
+      ex.note = null;
+    }
+    saveGame(s, 'auto');
+    const node = advance(s);
+    return playScene(node.scene);
+  }
+  app.go('trail', params);
 }
 
 function returnFromExpedition() {
@@ -95,7 +114,7 @@ export function rewind() {
   const stats = app.state?.stats;
   app.state = clone(rw.state);
   if (stats) app.state.stats = { ...stats, rewinds: (stats.rewinds || 0) + 1 };
-  if (app.state.expedition) return app.go('trail', { arriving: true });
+  if (app.state.expedition) return toTrail({ arriving: true });
   toTown();
 }
 

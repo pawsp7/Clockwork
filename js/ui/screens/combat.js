@@ -25,7 +25,7 @@ import { INTENT_INFO } from '../../data/monsters.js';
 import { ITEMS } from '../../data/world.js';
 import { SHORT, LABEL, RULES, COUNTER, BEATS } from '../../data/constants.js';
 import { HEROES, ARMOURS } from '../../data/heroes.js';
-import { defeat, playScene } from '../flow.js';
+import { defeat, playScene, toTrail } from '../flow.js';
 import { openMenu } from '../sheets/menu.js';
 
 const FEET = 342;
@@ -876,7 +876,7 @@ export const combatScreen = {
     const next = afterBattle(s);
     for (const note of next.notes) app.toast(note, false);
     if (next.scene) playScene(next.scene);
-    else app.go('trail');
+    else toTrail();
   },
 
   // ─── render ────────────────────────────────────────────────────────────
