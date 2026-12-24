@@ -102,6 +102,25 @@ class Kit:
         me.update()
         return ob
 
+    def fuse(self, obs, voxel, smooth):
+        """Melts overlapping closed meshes into one smooth body."""
+        first = obs[0]
+        v, f = [], []
+        for o in obs:
+            b = len(v)
+            v += [tuple(p.co) for p in o.data.vertices]
+            f += [tuple(b + i for i in p.vertices) for p in o.data.polygons]
+        m = first.data.materials[0]
+        self.parts = [p for p in self.parts if p[0] not in obs]
+        for o in obs:
+            bpy.data.objects.remove(o)
+        ob = self.mesh(v, f, m, 'body', 0)
+        r = ob.modifiers.new('fuse', 'REMESH')
+        r.mode, r.voxel_size, r.use_smooth_shade = 'VOXEL', voxel, True
+        s = ob.modifiers.new('smooth', 'SMOOTH')
+        s.factor, s.iterations = .5, smooth
+        return ob
+
     def lathe(self, prof, m, seg=64, mod=None, a0=0, a1=360, c=(0, 0), name='lathe', solid=0, sub=1, power=2):
         """prof: rows of (z, rx, ry). mod(phi, t) -> (radius factor, dz). phi 0 is the front."""
         full = a1 - a0 >= 360

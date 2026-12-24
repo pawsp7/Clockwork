@@ -63,7 +63,7 @@ def weights(k, name, bone, P):
 
 
 class Rig:
-    def __init__(self, k, grip=()):
+    def __init__(self, k, grip=(), stretch=.08):
         """grip: hands (as 'R', 'L') that hold on to the prop rather than follow the body."""
         self.k = k
         data = bpy.data.armatures.new(k.name + '_rig')
@@ -106,7 +106,7 @@ class Rig:
             c = pb.constraints.new('IK')
             c.target, c.subtarget, c.chain_count = ob, 'hand.' + SIDE[s], 2
             for n in ('arm.', 'fore.'):
-                ob.pose.bones[n + SIDE[s]].ik_stretch = .08
+                ob.pose.bones[n + SIDE[s]].ik_stretch = stretch
         bpy.ops.object.mode_set(mode='OBJECT')
         ob.parent = k.root
         ob.hide_render = True

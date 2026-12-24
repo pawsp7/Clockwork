@@ -57,7 +57,7 @@ def shut(img, side, c):
 
 
 def brow(img, side, c, ex, dz=0):
-    bz = c.get('bz', .115) + dz
+    bz = c.get('bz', .115) + dz + c.get('browup', {}).get(side, 0)
     bi, bo = c.get('brow', (0, 0))
     stroke(img, bez((ex - side * .115, bz + bi), (ex, bz + .045 + (bi + bo) / 2), (ex + side * .13, bz + bo)),
            (.02, .017, .004), (*rgb(c['browcol']), 255))
@@ -129,7 +129,9 @@ def paint(c, path):
         eye(img, s, c)
     lip = (*rgb(c['lip']), 255)
     kind, mz = c['mouth'], -.435
-    if kind == 'open':
+    if kind == 'none':
+        pass
+    elif kind == 'open':
         d = ImageDraw.Draw(img)
         shape = bez((-.062, mz + .012), (0, mz - .004), (.062, mz + .012)) + bez((.062, mz + .012), (0, mz - .125), (-.062, mz + .012))
         d.polygon([px(*p) for p in shape], fill=(*rgb('#8c2f3c'), 255))
@@ -140,6 +142,13 @@ def paint(c, path):
         ell(ImageDraw.Draw(img), 0, mz - .02, r[0] + .01, r[1] + .01, lip)
         ell(ImageDraw.Draw(img), 0, mz - .02, *r, (*rgb('#7a2634'), 255))
         ell(ImageDraw.Draw(img), 0, mz - .02 - r[1] * .5, r[0] * .62, r[1] * .36, (*rgb('#f08c90'), 255))
+    elif kind == 'smirk':
+        stroke(img, bez((-.065, mz - .006), (.04, mz - .052), (.118, mz + .052)), (.007, .020, .011), lip)
+        stroke(img, bez((.108, mz + .076), (.142, mz + .058), (.136, mz + .026)), (.005, .012, .004), lip)
+    elif kind == 'tongue':
+        ell(ImageDraw.Draw(img), .012, mz - .032, .026, .034, (*rgb('#e8747e'), 255))
+        stroke(img, bez((.012, mz - .02), (.012, mz - .035), (.013, mz - .048)), (.003, .005, .003), (*rgb('#b84a58'), 255))
+        stroke(img, bez((-.07, mz + .018), (.005, mz - .034), (.076, mz + .026)), (.006, .013, .006), lip)
     elif kind == 'o':
         ell(ImageDraw.Draw(img), 0, mz, .022, .026, lip)
         ell(ImageDraw.Draw(img), 0, mz - .004, .012, .014, (*rgb('#8c2f3c'), 255))

@@ -3,7 +3,7 @@
     pip install bpy pillow
     python art/blender/render.py alice --out art/renders          # one character
     python art/blender/render.py cast --out art/renders           # all five together
-Animate with --animate: a looping .mp4 and .gif of one character. --step 2 renders every other frame.
+Animate with --animate [move]: a looping .mp4 and .gif of one character (moves: see motion.py). --step 2 renders every other frame.
 Options: --transparent, --save (also writes a .blend), --scale 0.5, --samples 32, --view back|side|face
 """
 import argparse
@@ -18,8 +18,9 @@ import bpy
 import numpy as np
 from mathutils import Vector
 from cast import CAST, GOLD
+from forms import FORMS
 from kit import Kit, lin, mat, rot
-from motion import FPS, animate
+from motion import FPS, MOVES, animate
 
 # backdrop, rim light, glow
 MOOD = {
@@ -27,6 +28,13 @@ MOOD = {
     'victoria': ('#57343a', '#ff9a90', '#f0483c'), 'hestia': ('#44465c', '#b8c4ff', '#ffd8a0'),
     'charon': ('#55483a', '#ffc070', '#ffcf80'), 'cast': ('#4a4258', '#dcc8ff', '#ffb870'),
 }
+MOOD.update({
+    'hestia_unveiled': ('#4a3040', '#ff8a80', '#ff6a50'), 'hestia_ascendant': ('#40304c', '#ffd0d8', '#ffb070'),
+    'white_ox': ('#4a4658', '#e8e4ff', '#ffdf9a'), 'white_ox_open': ('#4c2028', '#ff7a6a', '#ff5030'), 'forms': ('#40384e', '#e0d4ff', '#ffb870'),
+})
+EVERYONE = {**CAST, **FORMS}
+# the transformation, left to right: who, x, y, turn
+CHANGE = [('hestia', -5.05, -.4, 8), ('hestia_unveiled', -3.0, -.3, 5), ('hestia_ascendant', -.55, 0, 0), ('white_ox', 3.6, .6, -20)]
 ORDER = ['charon', 'mitzi', 'alice', 'victoria', 'hestia']
 
 
@@ -39,11 +47,11 @@ def light(name, loc, target, size, power, col):
     bpy.context.scene.collection.objects.link(o)
 
 
-def stage(who, wide):
+def stage(who, wide, ox=False):
     """A clock-dial plinth, and a great clock on the wall behind."""
     k = Kit('stage')
     wall, _, glow = MOOD[who]
-    r = 5.2 if wide else 1.25
+    r = 6.4 if who == 'forms' else 5.2 if wide else 2.2 if ox else 1.25
     brass, dark = mat('#d9a858', .35, .7), mat('#3a3142', .5)
     k.lathe([(-.20, .01, .01), (-.20, r * 1.04, r * 1.04), (-.05, r * 1.04, r * 1.04), (-.015, r * 1.03, r * 1.03), (0, r, r), (0, r * .99, r * .99), (0, .01, .01)], dark, 128, name='plinth', sub=0)
     k.lathe([(-.17, r * 1.045, r * 1.045), (-.09, r * 1.045, r * 1.045)], brass, 128, name='rim', solid=.02, sub=0)
@@ -52,11 +60,11 @@ def stage(who, wide):
         big = i % 5 == 0
         L = .12 if big else .05
         k.box(((r * .92) * math.sin(a), -(r * .92) * math.cos(a), .004), (.026 if big else .012, L, .012), brass, rot(z=math.degrees(a)), .001, 'tick')
-    m = mat(wall, .9)
-    k.mesh([(-30, 4.5, -.2), (30, 4.5, -.2), (30, 4.5, 20), (-30, 4.5, 20)], [(0, 1, 2, 3)], m, 'wall', 0)
-    k.mesh([(-30, -20, -.2), (30, -20, -.2), (30, 4.5, -.2), (-30, 4.5, -.2)], [(0, 1, 2, 3)], m, 'floor', 0)
-    R, cz = (3.3, 2.1) if wide else (1.85, 1.95)
-    ring, y = mat('#8a6a48', .4, .8), 4.1 if wide else 3.3
+    m, W = mat(wall, .9), 8 if ox else 4.5
+    k.mesh([(-30, W, -.2), (30, W, -.2), (30, W, 20), (-30, W, 20)], [(0, 1, 2, 3)], m, 'wall', 0)
+    k.mesh([(-30, -20, -.2), (30, -20, -.2), (30, W, -.2), (-30, W, -.2)], [(0, 1, 2, 3)], m, 'floor', 0)
+    R, cz = (3.9, 2.7) if who == 'forms' else (3.3, 2.1) if wide else (3.15, 2.75) if ox else (1.85, 1.95)
+    ring, y = mat('#8a6a48', .4, .8), 5.0 if ox else 4.1 if wide else 3.3
     k.torus((0, y, cz), R, .06, ring, seg=128)
     k.torus((0, y, cz), R * .8, .025, ring, seg=128)
     lit = mat(glow, emit=1.5)
@@ -67,40 +75,48 @@ def stage(who, wide):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument('who', choices=[*CAST, 'cast'])
+    ap.add_argument('who', choices=[*EVERYONE, 'cast', 'forms'])
     ap.add_argument('--out', default='.')
     ap.add_argument('--scale', type=float, default=1)
     ap.add_argument('--samples', type=int, default=160)
     ap.add_argument('--view', default='front', choices=['front', 'back', 'side', 'face'])
     ap.add_argument('--transparent', action='store_true')
     ap.add_argument('--save', action='store_true')
-    ap.add_argument('--animate', action='store_true')
+    ap.add_argument('--animate', nargs='?', const='idle', metavar='MOVE', help='idle (default) or one of the moves in motion.py')
     ap.add_argument('--step', type=int, default=1)
     ap.add_argument('--only', default='', help='comma-separated frames: write just those stills')
     ap.add_argument('--threads', type=int, default=0)
     a = ap.parse_args()
-    if a.animate and a.who == 'cast':
-        ap.error('--animate takes one character at a time')
+    if a.animate and a.who not in CAST:
+        ap.error('--animate takes one of ' + ', '.join(CAST))
+    if a.animate and a.animate not in MOVES[a.who]:
+        ap.error(f'{a.who} can: ' + ', '.join(MOVES[a.who]))
     a.out = os.path.abspath(a.out)
     os.makedirs(a.out, exist_ok=True)
     bpy.ops.wm.read_factory_settings(use_empty=True)
     sc = bpy.context.scene
-    wide = a.who == 'cast'
+    wide = a.who in ('cast', 'forms')
+    ox = a.who.startswith('white_ox')
     with tempfile.TemporaryDirectory() as tmp:
-        for i, n in enumerate(ORDER if wide else [a.who]):
-            k = CAST[n](tmp)
+        for i, n in enumerate(ORDER if a.who == 'cast' else [c[0] for c in CHANGE] if wide else [a.who]):
+            k = EVERYONE[n](tmp)
             if a.animate:
-                frames, dim = animate(k, tmp)
-            if wide:
+                frames, dim = animate(k, tmp, a.animate)
+            if a.who == 'forms':
+                _, x, y, turn = CHANGE[i]
+                k.root.location = (x, y, 0)
+                k.root.scale = [1.25 if n == 'white_ox' else 1] * 3
+                k.root.rotation_euler[2] = math.radians(turn)
+            elif wide:
                 x = (i - 2) * 2.15
                 k.root.location = (x, .3 * abs(i - 2) - .6, 0)
                 k.root.rotation_euler[2] = -math.radians((i - 2) * 6)
             else:
-                k.root.rotation_euler[2] = math.radians({'front': -9, 'back': 162, 'side': -65, 'face': 0}[a.view])
+                k.root.rotation_euler[2] = math.radians({'front': -20 if ox else -9, 'back': 162, 'side': -65, 'face': 0}[a.view])
     if not a.transparent:
-        stage(a.who, wide)
+        stage(a.who, wide, ox)
     _, rim, glow = MOOD[a.who]
-    s = 2.3 if wide else 1
+    s = 2.3 if wide else 1.75 if ox else 1
     light('key', (-2.4 * s, -5.0 * s, 3.6 * s), (0, 0, 1.7), 2.0 * s, 330 * s * s, '#fff0e2')
     light('fill', (2.4 * s, -5.6 * s, 1.5 * s), (0, 0, 1.6), 3.5 * s, 210 * s * s, '#d8dcff')
     light('rimL', (-2.8 * s, 2.3 * s, 3.4 * s), (0, 0, 1.8), 1.3 * s, 170 * s * s, rim)
@@ -117,8 +133,14 @@ def main():
     sc.collection.objects.link(co)
     sc.camera = co
     cam.lens = 70
-    tall = a.who in ('victoria', 'hestia')
-    if wide:
+    tall = a.who in ('victoria', 'hestia') or a.who in FORMS
+    if a.who == 'forms':
+        res, loc, tgt = (2560, 1200), (.35, -28.5, 3.8), (.35, 0, 2.05)
+    elif ox:
+        res, loc, tgt = (1600, 1600), (0, -13.2, 2.7), (0, 0, 2.05)
+        if a.view == 'face':
+            loc, tgt = (0, -9, 2.6), (0, 0, 2.45)
+    elif wide:
         res, loc, tgt = (2560, 1200), (0, -23.5, 3.2), (0, 0, 1.6)
     else:
         res, loc, tgt = (1200, 1600), (0, -9.3 if tall else -8.6, 2.3), (0, 0, 1.72 if tall else 1.5)
@@ -136,7 +158,7 @@ def main():
     sc.view_settings.view_transform = 'Khronos PBR Neutral'
     if a.threads:
         sc.render.threads_mode, sc.render.threads = 'FIXED', a.threads
-    name = a.who + ('' if a.view == 'front' else '_' + a.view) + ('_transparent' if a.transparent else '')
+    name = a.who + ('_' + a.animate if a.animate and a.animate != 'idle' else '') + ('' if a.view == 'front' else '_' + a.view) + ('_transparent' if a.transparent else '')
     if a.animate:
         sc.frame_start, sc.frame_end, sc.frame_step = 1, frames, a.step
         sc.render.fps = FPS
@@ -149,7 +171,7 @@ def main():
                     L.energy = full * (1 - (1 - low) * dim[i % frames])
                     L.keyframe_insert('energy', frame=i + 1)
     if a.save:
-        bpy.ops.wm.save_as_mainfile(filepath=os.path.join(a.out, a.who + '.blend'), compress=True)
+        bpy.ops.wm.save_as_mainfile(filepath=os.path.join(a.out, name + '.blend'), compress=True)
     if a.animate:                                          # many frames: spend samples only where it's noisy
         sc.cycles.max_bounces, sc.cycles.adaptive_threshold = 5, .06
     if not a.animate:

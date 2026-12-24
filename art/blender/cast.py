@@ -475,9 +475,51 @@ def victoria(tmp):
     return k
 
 
-def hestia(tmp):
-    k = Kit('hestia')
-    skin = body(k, FACES['hestia'], tmp)
+OX_FACE = dict(iris=('#5a0006', '#e8101c', '#ff7a58'), lash='#1c1a26', browcol='#a9a3c0', lip='#c8603a', mouth='smile', brow=(-.05, .02), lid=.26, tilt=.02, blusha=0)
+IVORY = '#efe0bd'
+
+
+def bell(k, c, s, m):
+    """A cow bell; c is where it hangs from."""
+    k.lathe([(c[2], .02 * s, .02 * s), (c[2] - .05 * s, .42 * s, .36 * s), (c[2] - .35 * s, .56 * s, .46 * s), (c[2] - 1.15 * s, .80 * s, .66 * s), (c[2] - 1.35 * s, .98 * s, .82 * s), (c[2] - 1.36 * s, .84 * s, .70 * s)],
+            m, 40, c=(c[0], c[1]), name='bell', solid=.04 * s)
+    k.torus((c[0], c[1], c[2] + .1 * s), .2 * s, .06 * s, m, name='bell')
+    k.ball((c[0], c[1], c[2] - 1.40 * s), .2 * s, mat('#6a4a22', .4, .6), name='bell')
+
+
+def horn(k, path, r, tip='#1c1820', bands=2):
+    """Ivory going dark at the tip, ringed at the base."""
+    a, b = np.array(lin(IVORY)), np.array(lin(tip))
+    k.sweep(path, lambda t: r * (1 - t) ** .7 + .006, mat(IVORY, .3, coat=.5, vcol=True), name='horn', ring=20, n=44,
+            cols=lambda t: a + (b - a) * min(1, max(0, (t - .45) / .45)))
+    Q = spline(path, 44)
+    for j in range(4, 4 + 5 * 3, 3):
+        d = Q[j + 1] - Q[j]
+        d /= np.linalg.norm(d)
+        gold = j < 4 + 3 * bands
+        k.sweep([Q[j] - d * r * .13, Q[j] + d * r * .13], r * (1 - j / 43) ** .7 + r * .1, mat(GOLD, .22, 1) if gold else mat('#d9c598', .4), name='ridge', n=4, ring=24)
+
+
+def great_horns(k, s=1):
+    for q in (-1, 1):
+        b = surf(q * 90, 44, -.05)
+        horn(k, [b, b + s * np.array([q * .36, -.02, .08]), b + s * np.array([q * .62, -.06, .38]), b + s * np.array([q * .50, -.12, .86])], .125 * (.55 + .45 * s))
+
+
+def ears(k, at=None, s=1, white='#f1edf2'):
+    """Ox ears, held out and a little down."""
+    for q in (-1, 1):
+        b = surf(q * 88, 76, -.02) if at is None else np.array([q * at[0], at[1], at[2]])
+        for w, y, m, l in ((.115, 0, mat(white, .6, sheen=.5), 1), (.07, -.035, mat('#e9b7b4', .6), .86)):
+            o = np.array([0, y * s, 0])
+            k.sweep([b + o, b + o + s * l * np.array([q * .20, -.05, .03]), b + o + s * l * np.array([q * .42, -.06, -.09])],
+                    lambda t, w=w: s * w * (.42 + 2.3 * t * (1 - t)) * (1 if t < .97 else .3), m, th=.035 * s, normal=lambda p, t: np.array([0, -1., .25]), name='ear', n=20)
+
+
+def hestia(tmp, unveiled=False):
+    """unveiled: the first of her other forms (see forms.py); the mask slips but the body is still hers."""
+    k = Kit('hestia_unveiled' if unveiled else 'hestia')
+    skin = body(k, OX_FACE if unveiled else FACES['hestia'], tmp)
     black, white, gold = mat('#17151c', .65, sheen=.35, bump=.12), mat('#f6f3f2', .7, sheen=.3), mat(GOLD, .2, 1)
     for s in (-1, 1):
         k.ball((s * .15, -.18, .07), (.105, .17, .08), mat('#17141a', .22, coat=.7), name='shoe')
@@ -491,7 +533,10 @@ def hestia(tmp):
     collar(k, white, .355, z=1.44, drop=.19, gap=9)
     chain(k, [(-.13, -.15, 1.45), (-.09, -.29, 1.31), (0, -.345, 1.24)], gold, .025, .009)
     chain(k, [(.13, -.15, 1.45), (.09, -.29, 1.31), (0, -.345, 1.24)], gold, .025, .009)
-    cross(k, (0, -.355, 1.155), .115, gold)
+    if unveiled:
+        bell(k, (0, -.37, 1.20), .085, gold)
+    else:
+        cross(k, (0, -.355, 1.155), .115, gold)
     # the cross she carries, and a candle
     x, y = -.93, -.40
     k.bone = 'prop'
@@ -505,11 +550,18 @@ def hestia(tmp):
     k.lathe([(1.145, .02, .02), (1.15, .115, .115), (1.18, .125, .125)], gold, 32, c=(c[0], c[1]), name='dish', solid=.01)
     k.lathe([(1.155, .05, .05), (1.40, .048, .048), (1.415, .035, .035), (1.405, .0, .0)], mat('#fff4de', .5, sss=.4), 24, c=(c[0], c[1]), name='candle')
     k.bone = 'flame'
-    k.lathe([(1.41, .004, .004), (1.44, .024, .024), (1.47, .026, .026), (1.52, .012, .012), (1.565, .001, .001)], mat('#ffb347', emit=14), 16, c=(c[0], c[1]), name='flame')
+    k.lathe([(1.41, .004, .004), (1.44, .024, .024), (1.47, .026, .026), (1.52, .012, .012), (1.565, .001, .001)], mat('#ff2a1c' if unveiled else '#ffb347', emit=14), 16, c=(c[0], c[1]), name='flame')
+    if unveiled:
+        k.parts[-1][0].scale = (1.35, 1.35, 1)
+        k.parts[-1][0].location = (-.35 * c[0], -.35 * c[1], 0)
+        k.lathe([(1.41, .004, .004), (1.47, .036, .036), (1.55, .040, .040), (1.68, .018, .018), (1.80, .001, .001)], mat('#ff2a1c', emit=14), 16, c=(c[0], c[1]), name='flame')
     k.bone = None
     h = Hair(k, '#e4e0ee', '#8f8aad', '#ffffff', '#cfcae2', 21)
     h.cap(front=48)
-    h.shell(74, 286, 21, .72, w=.17, flare=.0, blunt=.45)
+    if unveiled:                                                        # her hair lifts, as if under water
+        h.shell(72, 288, 21, .78, w=.16, flare=.42, wave=.07, waves=1.2, blunt=.2)
+    else:
+        h.shell(74, 286, 21, .72, w=.17, flare=.0, blunt=.45)
     for i in range(10):                                                 # a fringe swept from her left parting
         u = i / 9
         a, b = 30 - 12 * u, 24 - 92 * u
@@ -518,7 +570,12 @@ def hestia(tmp):
     for q in range(4):
         h.lock([surf(32, 13, .02), surf(42 + 7 * q, 36, .03), surf(50 + 6 * q, 62, .03), surf(62 + 3 * q, 92 + 4 * q, .02)], w=.11, blunt=.3)
     for s in (-1, 1):
-        h.shell(min(s * 62, s * 76), max(s * 62, s * 76), 3, .98, w=.085, flare=-.05, blunt=.3)
+        h.shell(min(s * 62, s * 76), max(s * 62, s * 76), 3, .98, w=.085, flare=.22 if unveiled else -.05, wave=.04 if unveiled else 0, waves=1.3, blunt=.3)
+    if unveiled:
+        great_horns(k, .72)
+        ears(k)
+        cross(k, surf(60, 74, .085), .17, gold, rot(z=52))
+        return k
     horn = mat('#1c1820', .3, coat=.5)
     for s in (-1, 1):
         base = surf(s * 90, 42, -.05)
