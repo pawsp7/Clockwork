@@ -78,6 +78,8 @@ class Kit:
         self.root = bpy.data.objects.new(name, None)
         bpy.context.scene.collection.objects.link(self.root)
         self.name = name
+        self.bone = None         # what the next parts are fixed to; None lets rig.py decide
+        self.parts, self.arms, self.pivots = [], {}, {}
 
     def mesh(self, verts, faces, m, name='part', sub=1, solid=0, smooth=True, cols=None, parent=True):
         me = bpy.data.meshes.new(name)
@@ -90,6 +92,7 @@ class Kit:
         ob = bpy.data.objects.new(f'{self.name}.{name}', me)
         bpy.context.scene.collection.objects.link(ob)
         ob.parent = self.root
+        self.parts.append((ob, name, self.bone))
         if solid:
             s = ob.modifiers.new('solid', 'SOLIDIFY')
             s.thickness = solid

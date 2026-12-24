@@ -62,6 +62,8 @@ def legs(k, skin, shoe, sock=None, sock_top=.3):
 def arm(k, s, elbow, hand, skin, sleeve=None, cover=1, w0=.085, flare=1.0, curl=0):
     sh = np.array([s * .27, 0, 1.27])
     e, h = np.array(elbow, float), np.array(hand, float)
+    k.arms[s] = (sh, e, h)
+    k.bone = ('arm', s)
     P = spline([sh, e, h], 24)
     k.sweep(P, lambda t: .078 - .022 * t, skin, name='arm', ring=14)
     d = (P[-1] - P[-4])
@@ -72,8 +74,8 @@ def arm(k, s, elbow, hand, skin, sleeve=None, cover=1, w0=.085, flare=1.0, curl=
         n = max(4, int(24 * cover))
         k.sweep(P[:n], lambda t: w0 + .02 + (flare - 1) * .09 * t ** 1.5, sleeve, name='sleeve', ring=20)
         k.ball(sh, .107, sleeve, name='shoulder')
-        return P[n - 1], d
-    return P[-1], d
+    k.bone = None
+    return P[n - 1] if sleeve else P[-1], d
 
 
 # ---------------------------------------------------------------- hair
@@ -312,8 +314,12 @@ def watch(k, c, r, R=None):
     for i in range(12):
         big = i % 3 == 0
         k.box(c + R @ rot(y=30 * i) @ np.array([0, y, r * .68]), (r * (.09 if big else .05), r * .03, r * (.2 if big else .12)), d, R @ rot(y=30 * i), .001, 'tick')
+    item = k.bone
     for a, l, w2 in ((-52, .42, .1), (62, .58, .07)):
+        k.bone = 'clock.h' if l < .5 else 'clock.m'
+        k.pivots[k.bone] = (c, item)
         k.box(c + R @ rot(y=a) @ np.array([0, y - .02 * r, r * l / 2]), (r * w2, r * .03, r * l), d, R @ rot(y=a), .001, 'hand')
+    k.bone = item
     k.ball(c + R @ np.array([0, y - .03 * r, 0]), r * .07, g, name='pin')
     k.rod(c + R @ np.array([0, 0, r * .95]), c + R @ np.array([0, 0, r * 1.22]), r * .13, g)
     k.torus(c + R @ np.array([0, 0, r * 1.42]), r * .2, r * .05, g, R)
@@ -348,9 +354,12 @@ def alice(tmp):
         button(k, 0, y, z, gold)
     bow(k, (0, -.2, 1.40), .10, mat('#e08ea2', .5), rot(x=-15), knot=gold)
     # the pocket watch, held up on its chain
+    k.bone = 'item.R'
     watch(k, (-.55, -.47, .93), .135, rot(z=-6))
     chain(k, [(-.55, -.47, 1.12), (-.55, -.45, 1.20), (-.48, -.42, 1.24)], gold)
+    k.bone = ('span', 'item.R', 'spine', -.49, -.22)
     chain(k, [(-.49, -.42, 1.12), (-.36, -.44, .92), (-.22, -.30, .97)], gold)
+    k.bone = None
     h = Hair(k, '#f59db0', '#c8607c', '#ffc6cf', '#ffe3e2', 4)
     h.cap()
     h.shell(75, 285, 17, 1.0, w=.17, flare=-.12, blunt=.5)
@@ -376,7 +385,9 @@ def mitzi(tmp):
     e1, _ = arm(k, -1, (-.47, -.10, 1.05), (-.66, -.36, .98), skin, grey, .76, flare=1.35)
     e2, _ = arm(k, 1, (.46, .0, 1.02), (.33, -.33, .98), skin, grey, .76, flare=1.35)
     for e, s in ((e1, 5), (e2, 6)):
+        k.bone = ('arm', -1 if s == 5 else 1)
         fur(k, [e + .085 * np.array([math.cos(a) * .55, math.cos(a) * .55, math.sin(a)]) for a in np.linspace(0, 2 * math.pi, 8, endpoint=False)], fw, .042, 170, s)
+    k.bone = None
     fur(k, [(.245 * math.sin(a), -.19 * math.cos(a), 1.385 - .05 * math.cos(a)) for a in np.linspace(0, 2 * math.pi, 14, endpoint=False)], fw, .085, 800)
     for z, y in ((1.13, -.243), (1.0, -.258)):
         button(k, 0, y, z, gold)
@@ -386,11 +397,13 @@ def mitzi(tmp):
     # the hammer, parked on the ground so she can lean on it
     steel, wood = mat('#b9b9c6', .35, .6), mat('#6a4326', .55, bump=.2)
     hx, hy = -.70, -.42
+    k.bone = 'prop'
     k.rod((hx, hy, .2), (hx, hy, 1.10), .035, wood)
     k.ball((hx, hy, 1.12), .055, steel)
     k.box((hx, hy, .21), (.56, .32, .32), steel, bevel=.035)
     for q in (-1, 1):
         k.box((hx + q * .17, hy, .21), (.055, .335, .335), mat('#7a35b8', .35, .4), bevel=.012)
+    k.bone = None
     h = Hair(k, '#8d55b8', '#4c2470', '#c08ae0', '#d9aaf0', 8)
     h.cap()
     h.shell(78, 282, 17, 1.62, w=.17, flare=-.16, blunt=.6)
@@ -438,12 +451,14 @@ def victoria(tmp):
     k.ball((0, -.142, 1.435), (.032, .022, .04), gem)
     # the spear, never lowered
     sx, sy = -.93, -.40
+    k.bone = 'prop'
     k.rod((sx, sy, .02), (sx, sy, 3.05), .026, mat('#241a1c', .4, coat=.4))
     k.rod((sx, sy, 3.0), (sx, sy, 3.1), .045, mat(GOLD, .25, 1))
     k.mesh([(sx, sy, 3.60), (sx - .115, sy, 3.24), (sx, sy - .05, 3.24), (sx + .115, sy, 3.24), (sx, sy + .038, 3.24), (sx, sy, 3.08)],
            [(0, 1, 2), (0, 2, 3), (0, 3, 4), (0, 4, 1), (5, 2, 1), (5, 3, 2), (5, 4, 3), (5, 1, 4)], silver, 'blade', 0, smooth=False)
     for q, l in ((.02, .5), (-.03, .38)):
         k.sweep([(sx + q, sy - .04, 3.03), (sx + q * 3 - .06, sy - .05, 3.03 - l * .5), (sx + q * 3 + .02, sy - .03, 3.03 - l)], lambda t: .022 + .02 * t, red, th=.006, normal=lambda p, t: np.array([0, -1., 0]), name='ribbon')
+    k.bone = None
     h = Hair(k, '#86172b', '#430611', '#b8384c', '#96202f', 12)
     h.cap()
     h.shell(74, 286, 21, .82, w=.17, flare=.02, wave=.018, waves=1.5, blunt=.5)
@@ -479,14 +494,19 @@ def hestia(tmp):
     cross(k, (0, -.355, 1.155), .115, gold)
     # the cross she carries, and a candle
     x, y = -.93, -.40
+    k.bone = 'prop'
     k.rod((x, y, .02), (x, y, 2.85), .027, mat('#2a2026', .35, coat=.4))
     cross(k, (x, y, 3.08), .40, gold, d=.14)
     k.torus((x, y, 3.19), .125, .017, gold)
     k.ball((x, y, 2.78), .05, gold)
     c = np.array([.42, -.45, 1.12])
+    k.bone = 'item.L'
+    k.pivots['flame'] = ((.42, -.45, 1.41), 'item.L')
     k.lathe([(1.145, .02, .02), (1.15, .115, .115), (1.18, .125, .125)], gold, 32, c=(c[0], c[1]), name='dish', solid=.01)
     k.lathe([(1.155, .05, .05), (1.40, .048, .048), (1.415, .035, .035), (1.405, .0, .0)], mat('#fff4de', .5, sss=.4), 24, c=(c[0], c[1]), name='candle')
+    k.bone = 'flame'
     k.lathe([(1.41, .004, .004), (1.44, .024, .024), (1.47, .026, .026), (1.52, .012, .012), (1.565, .001, .001)], mat('#ffb347', emit=14), 16, c=(c[0], c[1]), name='flame')
+    k.bone = None
     h = Hair(k, '#e4e0ee', '#8f8aad', '#ffffff', '#cfcae2', 21)
     h.cap(front=48)
     h.shell(74, 286, 21, .72, w=.17, flare=.0, blunt=.45)
@@ -535,12 +555,16 @@ def charon(tmp):
     arm(k, 1, (.47, -.08, 1.02), (.46, -.40, 1.10), skin, coat, .84, flare=1.3)
     # a specimen jar, with a passenger
     x, y = .47, -.47
+    k.bone = 'item.L'
+    k.pivots['passenger'] = ((x, y, 1.27), 'item.L')
     k.lathe([(1.16, .001, .001), (1.16, .10, .10), (1.18, .115, .115), (1.40, .115, .115), (1.43, .095, .095)], mat('#eaf6f4', .03, trans=1), 40, c=(x, y), name='jar', solid=.006)
     k.lathe([(1.172, .001, .001), (1.172, .095, .095), (1.19, .104, .104), (1.30, .104, .104), (1.301, .001, .001)], mat('#f2c23e', .15, emit=.35), 40, c=(x, y), name='brine')
     k.lathe([(1.43, .102, .102), (1.475, .102, .102), (1.48, .001, .001)], gold, 32, c=(x, y), name='lid')
+    k.bone = 'passenger'
     k.ball((x, y - .035, 1.31), (.066, .066, .06), mat('#fff7ea', .5, emit=.25), name='passenger')
     for s in (-1, 1):
         k.ball((x + s * .024, y - .10, 1.32), (.009, .008, .012), mat('#1c1412', .3), seg=12)
+    k.bone = None
     # her coin
     chain(k, [(.17, -.25, 1.20), (.17, -.32, 1.08), (.24, -.35, 1.0)], gold, .028, .010)
     k.disc((.245, -.37, .94), .06, .02, gold, rot(z=18), bevel=.006)

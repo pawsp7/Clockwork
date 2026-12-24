@@ -3,12 +3,14 @@
     pip install bpy pillow
     python art/blender/render.py alice --out art/renders          # one character
     python art/blender/render.py cast --out art/renders           # all five together
+Animate with --animate: a looping .mp4 and .gif of one character. --step 2 renders every other frame.
 Options: --transparent, --save (also writes a .blend), --scale 0.5, --samples 32, --view back|side|face
 """
 import argparse
 import math
 import os
 import sys
+import subprocess
 import tempfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -17,6 +19,7 @@ import numpy as np
 from mathutils import Vector
 from cast import CAST, GOLD
 from kit import Kit, lin, mat, rot
+from motion import FPS, animate
 
 # backdrop, rim light, glow
 MOOD = {
@@ -71,8 +74,13 @@ def main():
     ap.add_argument('--view', default='front', choices=['front', 'back', 'side', 'face'])
     ap.add_argument('--transparent', action='store_true')
     ap.add_argument('--save', action='store_true')
+    ap.add_argument('--animate', action='store_true')
+    ap.add_argument('--step', type=int, default=1)
+    ap.add_argument('--only', default='', help='comma-separated frames: write just those stills')
     ap.add_argument('--threads', type=int, default=0)
     a = ap.parse_args()
+    if a.animate and a.who == 'cast':
+        ap.error('--animate takes one character at a time')
     a.out = os.path.abspath(a.out)
     os.makedirs(a.out, exist_ok=True)
     bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -81,6 +89,8 @@ def main():
     with tempfile.TemporaryDirectory() as tmp:
         for i, n in enumerate(ORDER if wide else [a.who]):
             k = CAST[n](tmp)
+            if a.animate:
+                frames, dim = animate(k, tmp)
             if wide:
                 x = (i - 2) * 2.15
                 k.root.location = (x, .3 * abs(i - 2) - .6, 0)
@@ -127,10 +137,37 @@ def main():
     if a.threads:
         sc.render.threads_mode, sc.render.threads = 'FIXED', a.threads
     name = a.who + ('' if a.view == 'front' else '_' + a.view) + ('_transparent' if a.transparent else '')
+    if a.animate:
+        sc.frame_start, sc.frame_end, sc.frame_step = 1, frames, a.step
+        sc.render.fps = FPS
+        sc.render.use_persistent_data = True
+        if any(dim):                                       # the room darkens with the mood
+            for n, low in (('key', .22), ('fill', .25), ('rimR', .5)):
+                L = bpy.data.lights[n]
+                full = L.energy
+                for i in range(frames + 1):
+                    L.energy = full * (1 - (1 - low) * dim[i % frames])
+                    L.keyframe_insert('energy', frame=i + 1)
     if a.save:
         bpy.ops.wm.save_as_mainfile(filepath=os.path.join(a.out, a.who + '.blend'), compress=True)
-    sc.render.filepath = os.path.join(a.out, name + '.png')
-    bpy.ops.render.render(write_still=True)
+    if a.animate:                                          # many frames: spend samples only where it's noisy
+        sc.cycles.max_bounces, sc.cycles.adaptive_threshold = 5, .06
+    if not a.animate:
+        sc.render.filepath = os.path.join(a.out, name + '.png')
+        bpy.ops.render.render(write_still=True)
+        return
+    with tempfile.TemporaryDirectory() as tmp:
+        only = [int(f) for f in a.only.split(',') if f]
+        for n, f in enumerate(only or range(1, frames + 1, a.step)):
+            sc.frame_set(f)
+            sc.render.filepath = os.path.join(a.out, f'{name}_{f:03}.png') if only else os.path.join(tmp, f'{n:04}.png')
+            bpy.ops.render.render(write_still=True)
+        if only:
+            return
+        src = ['ffmpeg', '-y', '-loglevel', 'error', '-framerate', str(FPS / a.step), '-i', os.path.join(tmp, '%04d.png')]
+        dst = os.path.join(a.out, name)
+        subprocess.run([*src, '-c:v', 'libx264', '-crf', '16', '-preset', 'slow', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', dst + '.mp4'], check=True)
+        subprocess.run([*src, '-vf', 'scale=360:-1:flags=lanczos,split[a][b];[a]palettegen=stats_mode=diff[p];[b][p]paletteuse=dither=bayer:bayer_scale=4', dst + '.gif'], check=True)
 
 
 main()

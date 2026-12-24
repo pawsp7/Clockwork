@@ -46,7 +46,26 @@ def ell(d, x, z, rx, rz, col):
     d.ellipse((*a, *b), fill=col)
 
 
+def shut(img, side, c):
+    """A closed eye: a soft downward curve with lashes."""
+    ex, z, lash = side * c.get('ex', .275), c.get('ez', -.13) - .045, (*rgb(c['lash']), 255)
+    up = c.get('happy', 0) * .12
+    stroke(img, bez((ex - side * .14, z), (ex, z - .1 + up * 1.9), (ex + side * .15, z + .01)), (.012, .03, .026), lash)
+    for a, b in (((.15, .01), (.2, .0)), ((.115, -.02), (.16, -.05))):
+        stroke(img, bez((ex + side * a[0], z + a[1]), (ex + side * (a[0] + b[0]) / 2, z + (a[1] + b[1]) / 2 - .006), (ex + side * b[0], z + b[1])), (.02, .013, .003), lash)
+    brow(img, side, c, ex, -.012)
+
+
+def brow(img, side, c, ex, dz=0):
+    bz = c.get('bz', .115) + dz
+    bi, bo = c.get('brow', (0, 0))
+    stroke(img, bez((ex - side * .115, bz + bi), (ex, bz + .045 + (bi + bo) / 2), (ex + side * .13, bz + bo)),
+           (.02, .017, .004), (*rgb(c['browcol']), 255))
+
+
 def eye(img, side, c):
+    if side in c.get('shut', ()):
+        return shut(img, side, c)
     ex, ez, w, h = side * c.get('ex', .275), c.get('ez', -.13), .150, c.get('eh', .175)
     lid = c.get('lid', 0)            # 0 wide open .. 1 closed
     tilt = c.get('tilt', .015)       # outer corner lift
@@ -97,10 +116,7 @@ def eye(img, side, c):
     # crease above the lid
     stroke(img, [(x, z + .036) for x, z in upper[10:32]], (.002, .007, .002), (*rgb('#c98d80'), 200))
 
-    bz = c.get('bz', .115)
-    bi, bo = c.get('brow', (0, 0))
-    stroke(img, bez((ex - side * .115, bz + bi), (ex, bz + .045 + (bi + bo) / 2), (ex + side * .13, bz + bo)),
-           (.02, .017, .004), (*rgb(c['browcol']), 255))
+    brow(img, side, c, ex)
 
 
 def paint(c, path):
@@ -119,6 +135,11 @@ def paint(c, path):
         d.polygon([px(*p) for p in shape], fill=(*rgb('#8c2f3c'), 255))
         ell(d, 0, mz - .038, .03, .014, (*rgb('#f08c90'), 255))
         stroke(img, bez((-.068, mz + .016), (0, mz - .006), (.068, mz + .016)), (.008, .011, .008), lip)
+    elif kind in ('yawn', 'gasp'):
+        r = (.062, .085) if kind == 'yawn' else (.034, .046)
+        ell(ImageDraw.Draw(img), 0, mz - .02, r[0] + .01, r[1] + .01, lip)
+        ell(ImageDraw.Draw(img), 0, mz - .02, *r, (*rgb('#7a2634'), 255))
+        ell(ImageDraw.Draw(img), 0, mz - .02 - r[1] * .5, r[0] * .62, r[1] * .36, (*rgb('#f08c90'), 255))
     elif kind == 'o':
         ell(ImageDraw.Draw(img), 0, mz, .022, .026, lip)
         ell(ImageDraw.Draw(img), 0, mz - .004, .012, .014, (*rgb('#8c2f3c'), 255))
