@@ -117,6 +117,19 @@ function build(big) {
 
 const cache = new Map();
 const loader = new GLTFLoader();
+// Decode embedded pictures directly: the stock path goes through blob: URLs, which strict hosts refuse.
+loader.register((parser) => ({
+  name: 'direct-textures',
+  async loadTexture(index) {
+    const img = parser.json.images[parser.json.textures[index].source];
+    const data = await parser.getDependency('bufferView', img.bufferView);
+    const tex = new THREE.Texture(await createImageBitmap(new Blob([data], { type: img.mimeType }), { colorSpaceConversion: 'none' }));
+    tex.flipY = false;
+    tex.needsUpdate = true;
+    parser.associations.set(tex, { textures: index });
+    return tex;
+  },
+}));
 const pics = new THREE.TextureLoader();
 
 async function bytes(url, tell) {
