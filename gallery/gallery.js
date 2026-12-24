@@ -10,7 +10,7 @@ const CAST = [
   { id: 'alice', name: 'Alice', tint: '#ffa8c4', wall: '#6b5066', line: 'Fell through a pocket watch. Sees one move ahead.',
     moves: { idle: 'Check the watch', wave: 'Wave', twirl: 'Twirl', ponder: 'Have an idea' } },
   { id: 'mitzi', name: 'Mitzi', tint: '#c3a2ff', wall: '#4d4168', line: 'Hosts gatherings. Avoids effort. Notices more than she lets on.',
-    moves: { idle: 'Doze off', wink: 'Wink', giggle: 'Giggle', lift: 'Lift the hammer' } },
+    moves: { idle: 'Doze off', wink: 'Wink', giggle: 'Giggle', lift: 'Shoulder the hammer' } },
   { id: 'victoria', name: 'Victoria', tint: '#ff8a86', wall: '#5e3038', line: 'Steps in front of her sister. Always.',
     moves: { idle: 'Keep watch', wine: 'Sip wine', hair_toss: 'Toss her hair', challenge: 'Challenge' } },
   { id: 'hestia', name: 'Hestia', tint: '#e8dcff', wall: '#44465f', line: 'Keeper of the White Ox gospel. Her strength is her own business.',
@@ -133,6 +133,28 @@ loader.register((parser) => ({
 }));
 const pics = new THREE.TextureLoader();
 
+// The iris lies under a clear, wet surface: face textures carry its depth in alpha (255 none, 128 full),
+// and the picture slides by that much as the view turns. The same trick as picture() in art/blender/kit.py.
+// Eyes that have turned red also shine by themselves, as strongly as eyeGlow says.
+function deepEyes(material) {
+  const glow = (material.userData.glow = { value: 0 });
+  material.onBeforeCompile = (s) => {
+    s.uniforms.eyeGlow = glow;
+    s.fragmentShader = `uniform float eyeGlow;\n${s.fragmentShader}`
+      .replace('#include <map_fragment>', `
+        float eyeDeep = clamp((1.0 - texture2D(map, vMapUv).a) * 2.0, 0.0, 1.0);
+        vec3 eN = normalize(vNormal), eV = normalize(vViewPosition);
+        vec3 eA = cross(dFdy(-vViewPosition), eN), eB = cross(eN, dFdx(-vViewPosition));
+        vec2 eS = dFdx(vMapUv), eT = dFdy(vMapUv);
+        vec3 eU = normalize(eA * eS.x + eB * eT.x + 1e-9), eW = normalize(eA * eS.y + eB * eT.y + 1e-9);
+        vec2 eyeUv = vMapUv - vec2(dot(eV, eU), dot(eV, eW)) / max(dot(eV, eN), 0.4) * eyeDeep * 0.0225;
+        vec3 eyeSeen = texture2D(map, eyeUv).rgb;
+        diffuseColor.rgb *= eyeSeen;`)
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += eyeSeen * sqrt(eyeDeep) * smoothstep(0.1, 0.4, eyeSeen.r - eyeSeen.g) * eyeGlow;')
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = mix(roughnessFactor, 0.08, eyeDeep);');
+  };
+}
+
 async function bytes(url, tell) {
   const res = await fetch(url);
   if (!res.ok) throw new Error(`${url}: ${res.status}`);
@@ -162,7 +184,7 @@ function load(id, tell) {
         o.castShadow = !o.material.transparent;
         o.receiveShadow = true;
         o.frustumCulled = false;                          // the skeleton moves well outside the resting bounds
-        if (o.material.name === 'face') head = o.material;
+        if (o.material.name === 'face') deepEyes(head = o.material);
         if (o.material.name === 'page') o.material.side = THREE.DoubleSide;
         if (o.material.transparent) { o.material.depthWrite = false; o.material.opacity = 0.1; }
       });
@@ -254,6 +276,7 @@ async function go(id, m, quiet) {
     const c = BY[id];
     if (big !== !!c.big) build((big = !!c.big));
     wallM.color.set(c.wall);
+    scene.background = new THREE.Color(c.wall);              // past the ends of the wall, seen from the side
     rimL.color.set(c.tint);
     rimR.color.set(c.tint);
     frameView(true);
@@ -383,6 +406,7 @@ renderer.setAnimationLoop((now) => {
     let f = info.faces[0][1];
     for (const [at, file] of info.faces) if (at <= t + 1e-3) f = file;
     if (cur.head && cur.head.map !== cur.faces[f]) cur.head.map = cur.faces[f];
+    if (cur.head) { const g = cur.head.userData.glow; g.value = cur.meta.glow?.includes(f) ? 1.7 + (calm ? 0 : 0.35 * Math.sin(t * 5)) : 0; }
     const dim = info.dim ? info.dim[Math.min(info.dim.length - 1, Math.floor(t * 12))] : 0;
     key.intensity = 2.3 * (1 - 0.8 * dim);
     fill.intensity = 1.05 * (1 - 0.8 * dim);

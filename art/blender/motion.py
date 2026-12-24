@@ -211,15 +211,25 @@ def mitzi_giggle():
 
 
 def mitzi_lift():
+    """One hand, no effort: up in an arc over her head and onto her shoulder, where she yawns under it."""
     f = FACES['mitzi']
-    return dict(T=5, grip=('R', 'L'), stretch=.2, faces={'try': {**f, 'mouth': 'smile', 'brow': (-.03, .02)}, 'strain': {**f, 'shut': BOTH, 'mouth': 'o', 'brow': (-.05, .02), 'blusha': 230}, 'oops': {**f, 'mouth': 'gasp', 'brow': (.04, .02), 'eh': .188, 'blusha': 220}, 'laugh': {**f, 'shut': BOTH, 'happy': 1, 'mouth': 'tongue'}, 'blink': {**f, 'shut': BOTH}},
-        face=[(0, None), (.4, 'try'), (1.15, 'strain'), (2.66, 'oops'), (3.15, 'laugh'), (4.4, None)],
-        tracks={'head.rot': [(.2, (0, 0, 0)), (.8, (6, -20, -4)), (1.3, (9, -18, -6)), (2.45, (-9, -14, 8)), (2.72, (10, -14, -6)), (2.95, (-2, -4, 0)), (3.3, (0, 4, 10)), (4.0, (0, 4, 9)), (4.6, (0, 0, 0))],
-                'spine.rot': [(.2, (0, 0, 0)), (.9, (9, -20, -8)), (1.3, (10, -20, -9)), (2.45, (-4, -16, 7)), (2.72, (10, -16, -6)), (3.0, (0, -4, 0)), (3.4, (0, 2, 2)), (4.6, (0, 0, 0))],
-                'hips.loc': [(.3, (0, 0, 0)), (1.0, (-.03, -.02, -.08)), (2.45, (.05, .03, .02)), (2.72, (-.02, 0, -.06)), (3.1, (0, 0, 0))],
-                'hand.L.loc': [(.3, (0, 0, 0)), (1.0, (-.92, -.13, -.16)), (2.72, (-.92, -.13, -.16)), (3.2, (.12, .0, .22)), (4.0, (.10, .0, .20)), (4.6, (0, 0, 0))]},
-        extra=lambda t, T: (lambda q, j: {'prop.loc': (0, 0, .15 * q + .006 * j * (q > .02)), 'prop.rot': (0, 0, 5 * q + .9 * j)})(
-            float(ease([(1.3, 0), (1.75, .22), (1.95, .15), (2.45, 1), (2.64, 0)], t, T)[0]), math.sin(t * 58) * (1.3 < t < 2.5)))
+    foot, grip = np.array([*PROPS['mitzi'], 0]), np.array([-.66, -.36, .98])
+    via = np.polyfit((0, .37, .74, 1), (grip, (-.62, -.64, 1.20), (-.80, -.52, 1.46), (-.50, -.50, 1.14)), 3)      # her hand
+    swing = [(.70, 0), (1.36, 1.03), (1.56, 1), (2.0, 1), (2.18, .92), (2.36, 1.02), (2.5, 1), (3.62, 1), (4.28, 0)]
+
+    def carry(t, T):
+        q = float(ease(swing, t, T)[0])
+        rot = (-225 * q, 39 * q * q, -34 * math.sin(math.pi * min(1, max(0, q)) ** 2))
+        c, s = np.cos(np.radians(rot)), np.sin(np.radians(rot))
+        R = np.array([[c[1], -s[1], 0], [s[1], c[1], 0], [0, 0, 1]]) @ np.array([[c[2], 0, s[2]], [0, 1, 0], [-s[2], 0, c[2]]]) @ np.array([[1, 0, 0], [0, c[0], -s[0]], [0, s[0], c[0]]])
+        return {'prop.rot': rot, 'prop.loc': tuple(via.T @ [q ** 3, q * q, q, 1] - foot - R @ (grip - foot))}
+    return dict(T=5, grip=('R',), stretch=.3, faces={'smug': {**f, 'lid': .30, 'mouth': 'smirk', 'browup': {1: .03}}, 'grin': {**f, 'shut': BOTH, 'happy': 1}, 'yawn': {**f, 'shut': BOTH, 'mouth': 'yawn', 'brow': (.03, .0)}, 'wink': {**f, 'shut': (1,), 'happy': 1, 'mouth': 'tongue'}, 'blink': {**f, 'shut': BOTH}},
+        face=[(0, None), (.3, 'blink'), (.42, 'smug'), (1.42, 'grin'), (2.05, 'smug'), (2.62, 'yawn'), (3.38, 'smug'), (4.32, 'wink'), (4.88, None)],
+        tracks={'head.rot': [(0, (0, 0, 0)), (.55, (5, -14, -4)), (.98, (-7, -6, 4)), (1.42, (2, 4, 9)), (2.1, (0, 5, 7)), (2.55, (0, 3, 5)), (3.0, (-10, 4, 7)), (3.5, (1, 0, 3)), (3.9, (2, -10, -2)), (4.34, (4, 4, 11)), (4.75, (0, 2, 7))],
+                'spine.rot': [(0, (0, 0, 0)), (.6, (4, -10, -4)), (1.0, (-3, 6, 3)), (1.42, (2, 2, -4)), (1.7, (0, 2, -2)), (2.6, (0, 2, -2)), (3.0, (-5, 2, 0)), (3.55, (0, 0, -2)), (4.28, (4, -4, -2)), (4.7, (0, 0, 0))],
+                'hips.loc': [(.3, (0, 0, 0)), (.65, (0, 0, -.03)), (1.0, (.02, 0, .03)), (1.42, (.02, 0, -.045)), (1.7, (.02, 0, 0)), (2.18, (.02, 0, .012)), (2.36, (.02, 0, -.018)), (2.55, (.02, 0, 0)), (4.28, (0, 0, -.02)), (4.6, (0, 0, 0))],
+                'hand.L.loc': [(.3, (0, 0, 0)), (1.0, (.20, .04, .10)), (1.5, (.26, -.06, .34)), (2.1, (.24, -.06, .30)), (2.65, (-.16, -.30, .50)), (3.3, (-.16, -.30, .50)), (4.0, (.06, 0, .04)), (4.6, (0, 0, 0))]},
+        push=[(1.12, 0), (1.42, 1), (3.64, 1), (3.95, 0)], extra=carry)      # and it shoves her curls aside
 
 
 GLASS = (.33, -.23, .93)
@@ -398,7 +408,19 @@ def ox_idle(awake):
     return f
 
 
+def alice_later(patch):
+    """The same girl, further down: no more marvelling. Chin up after the fire; after the ruins, very still."""
+    def f():
+        c = FACES['alice_patch' if patch else 'alice_short']
+        head, spine = ((7, 8, -5), (3, 7, -2)) if patch else ((-4, -9, 5), (-2, -7, 2))
+        return dict(T=4.8, faces={'blink': {**c, 'shut': (-1,) if patch else BOTH}}, face=[(0, None), (3.0, 'blink'), (3.12, None)],
+                    tracks={'head.rot': [(0, head)], 'spine.rot': [(0, spine)]})
+    return f
+
+
 MOVES = {
+    'alice_short': dict(idle=alice_later(False)),
+    'alice_patch': dict(idle=alice_later(True)),
     'alice': dict(idle=alice, wave=alice_wave, twirl=alice_twirl, ponder=alice_ponder),
     'mitzi': dict(idle=mitzi, wink=mitzi_wink, giggle=mitzi_giggle, lift=mitzi_lift),
     'victoria': dict(idle=victoria, wine=victoria_wine, hair_toss=victoria_hair_toss, challenge=victoria_challenge),
@@ -465,6 +487,8 @@ def animate(k, tmp, move=None):
                 rot[:, 2] = s * np.minimum(s * rot[:, 2], 7)
             else:
                 rot[:, 0] = np.minimum(rot[:, 0], 14)
+            if q == 'R' and 'push' in a:
+                rot[:, 0] += (24 if lvl == 'hair.' else 6) * np.array([ease(a['push'], t, T)[0] for t in ts])
             pose[lvl + q + '.rot'] = np.clip(rot, -32, 32)
     body, tilt = pose['spine.rot'][:, 1], pose['spine.rot'][:, 2]
     pose['skirt.rot'] = np.stack([0 * body, 1.2 * lag(body, 1.8, .25), .8 * lag(tilt, 1.8, .25)], 1)

@@ -21,7 +21,7 @@ export const CUES = {
     idle: [[0.7, 'yawn', 360, 1.15], [2.5, 'snore', 170, 0.7], [3.35, 'snore', 170, 0.6], [4.02, 'creak', 0.6], [4.08, 'gasp', 430], [4.72, 'laugh', 420, 3]],
     wink: [[0.55, 'hum', 370, 0.35, 0.92], [1.02, 'swish', 0.4, 0.25], [1.07, 'sparkle', 1, 4, 0.06], [1.45, 'laugh', 440, 2], [2.3, 'swish', 0.2, 0.4]],
     giggle: [[0.45, 'hum', 400, 0.2, 1.1], ...every(0.9, 2.5, 0.17, (t, i) => [t, 'ha', 430 + (i % 3) * 30 - i * 6, i > 2 && i < 7 ? 1 : 0.6]), [2.62, 'sparkle', 0.4, 2, 0.09]],
-    lift: [[0.85, 'step', 0.6], [1.15, 'strain', 340, 0.6], [1.3, 'creak', 0.8], [1.95, 'strain', 380, 0.6], [2.0, 'creak', 1], [2.64, 'slam', 1.2], [2.68, 'gasp', 450], [3.2, 'laugh', 420, 4]],
+    lift: [[0.45, 'hum', 380, 0.25, 0.88], [0.72, 'swish', 1.3, 0.62], [1.36, 'step', 1.1], [1.4, 'creak', 0.4], [1.46, 'laugh', 440, 2], [2.02, 'swish', 0.3, 0.2], [2.36, 'step', 0.5], [2.66, 'yawn', 370, 0.75], [3.66, 'swish', 0.9, 0.55], [4.26, 'slam', 1.1], [4.45, 'laugh', 430, 3]],
   },
   victoria: {
     idle: [[0.4, 'swish', 0.4, 0.3], [0.65, 'step', 0.7], [1.55, 'swish', 0.5, 0.4], [1.85, 'step', 0.7], [2.95, 'swish', 0.3, 0.3], [3.33, 'slam', 0.7], [3.34, 'steel', 0.8], [3.85, 'sigh', 260, 0.4]],
@@ -67,8 +67,11 @@ export const TUNES = {
   hestia_ascendant: { root: 64, scale: MINOR, on: 'box', v: 0.8, low: [0, 5, 3, 6], lines: [[0, _, 4, _, 7, _, 9, _, 7, _, 4, _, 2, _, 4, _], [5, _, 7, _, 9, _, 11, _, 9, _, 7, _, 4, _, 5, _], [3, _, 5, _, 7, _, 10, _, 9, _, 7, _, 5, _, _, _], [6, _, 8, _, 4, _, 6, _, 7, _, _, _, _, _, _, _]] },
   white_ox: { root: 50, scale: MINOR, on: 'box', v: 0.45, low: [0, 5, 3, 4], lines: [[7, _, _, _, _, _, 9, _, 11, _, _, _, _, _, _, _], [12, _, _, _, _, _, 11, _, 9, _, _, _, _, _, _, _]] },
   white_ox_open: { root: 41, scale: PHRYGIAN, on: 'pulse', v: 1, low: [0, 0, 1, 0], lines: [[0, _, 0, 0, _, 0, 1, _, 0, _, 0, 0, _, 3, 1, _], [0, _, 0, 0, _, 0, 1, _, 0, _, 0, 0, _, -1, -2, _]] },
-  charon: { root: 65, scale: DORIAN, on: 'pluck', v: 0.7, low: [0, 3, 4, 0], lines: [[0, _, 2, _, 4, 5, _, 4, _, 2, _, 0, 1, _, 2, _], [3, _, 5, _, 7, 8, _, 7, _, 5, _, 3, 4, _, 5, _], [4, _, 6, _, 8, _, 7, 6, _, 4, _, 2, 3, _, 1, _], [0, _, 4, _, 0, _, 2, _, 0, _, _, _, -3, _, _, _]] },
+  charon: { root: 53, scale: DORIAN, on: 'pluck', v: 0.95, low: [0, 3, 4, 0], lines: [[0, _, 2, _, 4, 5, _, 4, _, 2, _, 0, 1, _, 2, _], [3, _, 5, _, 7, 8, _, 7, _, 5, _, 3, 4, _, 5, _], [4, _, 6, _, 8, _, 7, 6, _, 4, _, 2, 3, _, 1, _], [0, _, 4, _, 0, _, 2, _, 0, _, _, _, -3, _, _, _]] },
 };
+
+/** How far down each voice, and everything she handles, is tuned. */
+const PITCH = { charon: 0.6 };
 
 const VOWEL = { a: [850, 1450], e: [560, 2150], o: [480, 900], m: [280, 1100], u: [380, 800] };
 
@@ -76,6 +79,7 @@ export class Sound {
   /** ctx may be an OfflineAudioContext, which is how the videos get their sound. */
   constructor(ctx, out = ctx.destination) {
     this.ctx = ctx;
+    this.k = 1;
     this.level = ctx.createGain();
     const lim = ctx.createDynamicsCompressor();
     lim.threshold.value = -14;
@@ -110,7 +114,9 @@ export class Sound {
 
   /** Plays whatever falls in [from, to) of an animation that lasts T seconds; `at` is the clock time of `from`. */
   span(who, move, T, from, to, at, loop = 0, speed = 1) {
+    this.k = PITCH[who] || 1;
     for (const [t, name, ...args] of CUES[who]?.[move] || []) if (t >= from && t < to) this[name](at + (t - from) / speed, ...args);
+    this.k = 1;
     const tune = TUNES[who];
     if (!tune) return;
     const line = tune.lines[loop % tune.lines.length], step = T / 16;
@@ -131,6 +137,8 @@ export class Sound {
   }
 
   tone(t, f, dur, v, { type = 'sine', to = f, attack = 0.004, bus, cut } = {}) {
+    f *= this.k;
+    to *= this.k;
     const o = this.ctx.createOscillator(), g = this.env(t, v, attack, dur, bus);
     o.type = type;
     o.frequency.setValueAtTime(f, t);
@@ -141,6 +149,8 @@ export class Sound {
   }
 
   noise(t, dur, v, { type = 'bandpass', f = 1000, to = f, q = 1, attack = 0.004 } = {}) {
+    f *= this.k;
+    to *= this.k;
     const s = this.ctx.createBufferSource(), b = this.ctx.createBiquadFilter();
     s.buffer = this.hash;
     s.loop = true;
@@ -155,6 +165,8 @@ export class Sound {
 
   /** A small sung vowel: a buzzy tone through two resonances, with a little breath. */
   sing(t, pts, dur, v, vowel = 'a', breath = 0.15) {
+    const chest = Math.sqrt(this.k);                      // a deeper voice also comes from a bigger throat
+    pts = pts.map((f) => f * this.k);
     const o = this.ctx.createOscillator();
     o.type = 'sawtooth';
     pts.forEach((f, i) => { const at = t + (dur * i) / Math.max(1, pts.length - 1); if (i) o.frequency.linearRampToValueAtTime(f, at); else o.frequency.setValueAtTime(f, at); });
@@ -167,7 +179,7 @@ export class Sound {
     for (const [f, k] of [[VOWEL[vowel][0], 1], [VOWEL[vowel][1], 0.4]]) {
       const b = this.ctx.createBiquadFilter(), m = this.ctx.createGain();
       b.type = 'bandpass';
-      b.frequency.value = f;
+      b.frequency.value = f * chest;
       b.Q.value = 4;
       m.gain.value = k;
       o.connect(b).connect(m).connect(g);

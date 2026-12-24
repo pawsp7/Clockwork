@@ -20,11 +20,14 @@ import numpy as np
 from mathutils import Matrix, Vector
 from PIL import Image
 from cast import CAST, SKIN
+from face import deep_path
 from forms import FORMS
+import kit
 from kit import _mats, lin
 from motion import FPS, MOVES, PROPS, animate, wineglass
 from rig import weights
 
+kit.GROOVES = .25
 ALL = {**CAST, **FORMS}
 # parts that only appear in one animation: joint -> (move, joint it copies)
 GUEST = {'coin': ('idle', 'coin'), 'glass': ('wine', 'item.L')}
@@ -112,15 +115,17 @@ def material(m, tmp):
         s = v('Emission Strength')
         d['emissiveFactor'] = [round(x, 4) for x in list(v('Emission Color'))[:3]]
         d['extensions']['KHR_materials_emissive_strength'] = {'emissiveStrength': round(min(s, 4), 3)}
-    if v('Coat Weight'):
+    if v('Coat Weight') and not b['Coat Weight'].is_linked:
         d['extensions']['KHR_materials_clearcoat'] = {'clearcoatFactor': round(v('Coat Weight'), 2), 'clearcoatRoughnessFactor': .2}
     if v('Sheen Weight'):
         s = v('Sheen Weight') * .35
         d['extensions']['KHR_materials_sheen'] = {'sheenColorFactor': [round(s, 3)] * 3, 'sheenRoughnessFactor': .5}
+    if v('Specular IOR Level') < .5:
+        d['extensions']['KHR_materials_specular'] = {'specularFactor': round(v('Specular IOR Level') * 2, 2)}
     if v('Transmission Weight'):
         d['alphaMode'] = 'BLEND'
         d['pbrMetallicRoughness']['baseColorFactor'] = [.9, .95, 1, .2]
-    img = [n.image for n in m.node_tree.nodes if n.type == 'TEX_IMAGE']
+    img = [n.image for n in m.node_tree.nodes if n.type == 'TEX_IMAGE' and not n.image.name.split('.png')[0].endswith(('_deep', '_glow'))]
     vc = any(n.type == 'ATTRIBUTE' for n in m.node_tree.nodes)
     if vc or img:
         d['pbrMetallicRoughness']['baseColorFactor'] = [1, 1, 1, 1]
@@ -129,11 +134,14 @@ def material(m, tmp):
     return d, (img[0] if img else None), vc
 
 
-def flat_face(path, skin, size=1024):
+def flat_face(path, skin, size=1536):
+    """The face on its skin. Alpha carries the depth of the eyes: 255 on the surface, 128 at the bottom."""
     im = Image.open(path).convert('RGBA')
     bg = Image.new('RGBA', im.size, skin)
     bg.alpha_composite(im)
-    return bg.convert('RGB').resize((size, size), Image.LANCZOS)
+    bg = bg.resize((size, size), Image.LANCZOS)
+    bg.putalpha(Image.open(deep_path(path)).resize((size, size), Image.LANCZOS).point(lambda d: 255 - d // 2))
+    return bg
 
 
 def main(who, out):
@@ -148,6 +156,8 @@ def main(who, out):
             h = hash(im.tobytes())
             if h not in seen:
                 seen[h] = f'faces/{who}_{len(seen)}.webp'
+                if os.path.exists(path[:-4] + '_glow.png'):
+                    meta.setdefault('glow', []).append(seen[h])
                 im.save(os.path.join(out, seen[h]), quality=88, method=6)
             return seen[h]
         moves = list(MOVES[who])
@@ -224,7 +234,7 @@ def main(who, out):
                 b = io.BytesIO()
                 isface = '_face' in img.name
                 if isface:
-                    flat_face(os.path.join(tmp, k.name + '_face.png'), skin).save(b, 'JPEG', quality=92)
+                    flat_face(os.path.join(tmp, k.name + '_face.png'), skin, 256).convert('RGB').save(b, 'JPEG', quality=85)
                 else:
                     Image.open(os.path.join(tmp, img.name.split('.png')[0] + '.png')).convert('RGB').resize((192, 768), Image.LANCZOS).save(b, 'JPEG', quality=85)
                 images.append({'bufferView': g.view(b.getvalue()), 'mimeType': 'image/jpeg', 'name': img.name})

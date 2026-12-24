@@ -1,11 +1,12 @@
 """Modelling helpers: everything is generated from numbers, front faces -Y, Z is up."""
 import math
+import os
 import bpy
 import numpy as np
 from mathutils import Matrix, Vector
 
 HC = np.array([0, .02, 2.2])     # head centre
-HR = np.array([.80, .80, .79])   # hair surface radii
+HR = np.array([.865, .865, .85])   # hair surface radii
 
 
 def lin(h):
@@ -22,6 +23,10 @@ _mats = {}
 
 
 def mat(col, rough=.5, metal=0, sss=0, coat=0, emit=0, alpha=1, sheen=0, bump=0, vcol=False, image=None, trans=0):
+    """Cloth, skin, hair and leather are kept soft: only metal, glass and gems (rough under .2) may shine."""
+    matte = metal < .3 and rough >= .2 and not trans
+    if matte:
+        coat, rough = coat * .2, max(rough, .42) ** .8
     key = (col, rough, metal, sss, coat, emit, alpha, sheen, bump, vcol, image, trans)
     if key in _mats:
         return _mats[key]
@@ -40,6 +45,7 @@ def mat(col, rough=.5, metal=0, sss=0, coat=0, emit=0, alpha=1, sheen=0, bump=0,
     s['Coat Roughness'].default_value = .2
     s['Sheen Weight'].default_value = sheen
     s['Transmission Weight'].default_value = trans
+    s['Specular IOR Level'].default_value = .3 if matte else .5
     if emit:
         s['Emission Color'].default_value = (*lin(col), 1)
         s['Emission Strength'].default_value = emit
@@ -48,10 +54,18 @@ def mat(col, rough=.5, metal=0, sss=0, coat=0, emit=0, alpha=1, sheen=0, bump=0,
         a.attribute_name = 'Col'
         nt.links.new(a.outputs['Color'], s['Base Color'])
     if image:
-        t = nt.nodes.new('ShaderNodeTexImage')
-        t.image = bpy.data.images.load(image)
-        t.image.pack()
-        t.extension = 'CLIP'
+        t, deep, glow = picture(nt, image)
+        if glow:
+            nt.links.new(glow, s['Emission Color'])
+            s['Emission Strength'].default_value = GLOW
+        if deep:                                          # wet, and bulging a little, where the eyes are
+            nt.links.new(deep, s['Coat Weight'])
+            s['Coat Roughness'].default_value, s['Coat IOR'].default_value = .12, 1.35
+            sk = nt.nodes.new('ShaderNodeMath')
+            sk.operation = 'MULTIPLY_ADD'
+            nt.links.new(deep, sk.inputs[0])
+            sk.inputs[1].default_value, sk.inputs[2].default_value = -sss, sss
+            nt.links.new(sk.outputs[0], s['Subsurface Weight'])
         mx = nt.nodes.new('ShaderNodeMix')
         mx.data_type = 'RGBA'
         ins = [i for i in mx.inputs if i.type == 'RGBA']
@@ -69,6 +83,63 @@ def mat(col, rough=.5, metal=0, sss=0, coat=0, emit=0, alpha=1, sheen=0, bump=0,
         nt.links.new(bp.outputs[0], s['Normal'])
     _mats[key] = m
     return m
+
+
+GROOVES = 1         # web.py lowers this: its meshes are not subdivided, so furrows look sharper
+GLOW = 3.2          # how brightly red eyes shine
+DEPTH = .036        # how far the iris lies under the surface of the eye
+
+
+def picture(nt, path):
+    """An image on the 'UV' map. If a `_deep.png` lies beside it, the picture is seen through that much clear
+    eye, so an iris slides under its lids as the head turns. Returns the texture node, and
+    the sockets of the depth and of the light it gives off (`_glow.png`), if any."""
+    def tex(p):
+        t = nt.nodes.new('ShaderNodeTexImage')
+        t.image = bpy.data.images.load(p)
+        t.image.pack()
+        t.extension = 'CLIP'
+        return t
+
+    def vec(op, a, b, out=0):
+        n = nt.nodes.new('ShaderNodeVectorMath')
+        n.operation = op
+        nt.links.new(a, n.inputs[0])
+        nt.links.new(b, n.inputs[3] if op == 'SCALE' else n.inputs[1])
+        return n.outputs[out]
+    t = tex(path)
+    if not os.path.exists(path[:-4] + '_deep.png'):
+        return t, None, None
+    slide = nt.nodes.get('slide')
+    if not slide:                                         # which way, and how far, a deeper layer moves
+        geo, tan = nt.nodes.new('ShaderNodeNewGeometry'), nt.nodes.new('ShaderNodeTangent')
+        tan.direction_type, tan.uv_map = 'UV_MAP', 'UV'
+        up = vec('CROSS_PRODUCT', geo.outputs['Normal'], tan.outputs[0])
+        lim = nt.nodes.new('ShaderNodeMath')
+        lim.operation = 'MAXIMUM'
+        lim.inputs[1].default_value = .4
+        nt.links.new(vec('DOT_PRODUCT', geo.outputs['Incoming'], geo.outputs['Normal'], 1), lim.inputs[0])
+        k = nt.nodes.new('ShaderNodeMath')
+        k.operation = 'DIVIDE'
+        k.inputs[0].default_value = -DEPTH / 1.6
+        nt.links.new(lim.outputs[0], k.inputs[1])
+        xy = nt.nodes.new('ShaderNodeCombineXYZ')
+        nt.links.new(vec('DOT_PRODUCT', geo.outputs['Incoming'], tan.outputs[0], 1), xy.inputs[0])
+        nt.links.new(vec('DOT_PRODUCT', geo.outputs['Incoming'], up, 1), xy.inputs[1])
+        slide = vec('SCALE', xy.outputs[0], k.outputs[0]).node
+        slide.name = 'slide'
+    uv = nt.nodes.new('ShaderNodeUVMap')
+    uv.uv_map = 'UV'
+    d = tex(path[:-4] + '_deep.png')
+    d.image.colorspace_settings.name = 'Non-Color'
+    nt.links.new(uv.outputs[0], d.inputs[0])
+    seen = vec('ADD', uv.outputs[0], vec('SCALE', slide.outputs[0], d.outputs[0]))
+    nt.links.new(seen, t.inputs[0])
+    if not os.path.exists(path[:-4] + '_glow.png'):
+        return t, d.outputs[0], None
+    g = tex(path[:-4] + '_glow.png')
+    nt.links.new(seen, g.inputs[0])
+    return t, d.outputs[0], g.outputs[0]
 
 
 class Kit:
@@ -160,8 +231,10 @@ class Kit:
             v = np.array([fn(p) for p in v])
         return self.mesh(v @ R.T + np.array(c), f, m, name, sub)
 
-    def sweep(self, pts, w, m, th=None, normal=None, n=24, ring=10, cols=None, name='sweep', sub=1, tip=False, flat=1):
-        """Sweeps an ellipse along a smooth path. w/th: numbers or functions of t (half sizes)."""
+    def sweep(self, pts, w, m, th=None, normal=None, n=24, ring=10, cols=None, groove=0, name='sweep', sub=1, tip=False, flat=1):
+        """Sweeps an ellipse along a smooth path. w/th: numbers or functions of t (half sizes).
+
+        cols: colour from (t, corner, point). groove: how deep the furrows between corners are."""
         P = spline(pts, n)
         T = np.gradient(P, axis=0)
         T /= np.linalg.norm(T, axis=1)[:, None] + 1e-9
@@ -181,9 +254,10 @@ class Kit:
             b = a if th is None else (th(t) if callable(th) else th)
             for j in range(ring):
                 q = 2 * math.pi * j / ring
-                v.append(P[i] + S * a * math.cos(q) + N * b * math.sin(q))
+                g = 1 - groove * GROOVES * (j % 2)
+                v.append(P[i] + S * a * g * math.cos(q) + N * b * g * math.sin(q))
                 if cols:
-                    cc.append(cols(t))
+                    cc.append(cols(t, j, P[i]))
         for i in range(n - 1):
             for j in range(ring):
                 a, b = i * ring + j, i * ring + (j + 1) % ring

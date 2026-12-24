@@ -5,6 +5,7 @@
     python art/blender/render.py cast --out art/renders           # all five together
 Animate with --animate [move]: a looping .mp4 and .gif of one character (moves: see motion.py). --step 2 renders every other frame.
 Options: --transparent, --save (also writes a .blend), --scale 0.5, --samples 32, --view back|side|face
+Besides the five and Hestia's forms: alice_short and alice_patch (Alice later on), forms and alice_change (all stages in a row).
 """
 import argparse
 import math
@@ -17,7 +18,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bpy
 import numpy as np
 from mathutils import Vector
-from cast import CAST, GOLD
+from cast import CAST, GOLD, LATER
 from forms import FORMS
 from kit import Kit, lin, mat, rot
 from motion import FPS, MOVES, animate
@@ -32,9 +33,11 @@ MOOD.update({
     'hestia_unveiled': ('#4a3040', '#ff8a80', '#ff6a50'), 'hestia_ascendant': ('#40304c', '#ffd0d8', '#ffb070'),
     'white_ox': ('#4a4658', '#e8e4ff', '#ffdf9a'), 'white_ox_open': ('#4c2028', '#ff7a6a', '#ff5030'), 'forms': ('#40384e', '#e0d4ff', '#ffb870'),
 })
-EVERYONE = {**CAST, **FORMS}
+MOOD.update({'alice_short': ('#6a4440', '#ffb48a', '#ff7a4a'), 'alice_patch': ('#39364a', '#aeb8e8', '#c98aa0'), 'alice_change': ('#4c3f52', '#ffd0dc', '#ff9a80')})
+EVERYONE = {**CAST, **LATER, **FORMS}
 # the transformation, left to right: who, x, y, turn
 CHANGE = [('hestia', -5.05, -.4, 8), ('hestia_unveiled', -3.0, -.3, 5), ('hestia_ascendant', -.55, 0, 0), ('white_ox', 3.6, .6, -20)]
+CHANGES = {'forms': CHANGE, 'alice_change': [('alice', -2.35, -.1, 6), ('alice_short', 0, -.1, 0), ('alice_patch', 2.2, -.1, -6)]}
 ORDER = ['charon', 'mitzi', 'alice', 'victoria', 'hestia']
 
 
@@ -75,7 +78,7 @@ def stage(who, wide, ox=False):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument('who', choices=[*EVERYONE, 'cast', 'forms'])
+    ap.add_argument('who', choices=[*EVERYONE, 'cast', *CHANGES])
     ap.add_argument('--out', default='.')
     ap.add_argument('--scale', type=float, default=1)
     ap.add_argument('--samples', type=int, default=160)
@@ -95,15 +98,18 @@ def main():
     os.makedirs(a.out, exist_ok=True)
     bpy.ops.wm.read_factory_settings(use_empty=True)
     sc = bpy.context.scene
-    wide = a.who in ('cast', 'forms')
+    wide = a.who == 'cast' or a.who in CHANGES
     ox = a.who.startswith('white_ox')
     with tempfile.TemporaryDirectory() as tmp:
-        for i, n in enumerate(ORDER if a.who == 'cast' else [c[0] for c in CHANGE] if wide else [a.who]):
+        for i, n in enumerate(ORDER if a.who == 'cast' else [c[0] for c in CHANGES[a.who]] if wide else [a.who]):
             k = EVERYONE[n](tmp)
             if a.animate:
                 frames, dim = animate(k, tmp, a.animate)
-            if a.who == 'forms':
-                _, x, y, turn = CHANGE[i]
+            elif n in LATER:                                   # their bearing is half of who they are now
+                animate(k, tmp)
+                sc.frame_set(1)
+            if a.who in CHANGES:
+                _, x, y, turn = CHANGES[a.who][i]
                 k.root.location = (x, y, 0)
                 k.root.scale = [1.25 if n == 'white_ox' else 1] * 3
                 k.root.rotation_euler[2] = math.radians(turn)
@@ -136,6 +142,8 @@ def main():
     tall = a.who in ('victoria', 'hestia') or a.who in FORMS
     if a.who == 'forms':
         res, loc, tgt = (2560, 1200), (.35, -28.5, 3.8), (.35, 0, 2.05)
+    elif a.who == 'alice_change':
+        res, loc, tgt = (2400, 1200), (0, -17.6, 2.7), (0, 0, 1.60)
     elif ox:
         res, loc, tgt = (1600, 1600), (0, -13.2, 2.7), (0, 0, 2.05)
         if a.view == 'face':

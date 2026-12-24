@@ -147,11 +147,15 @@ def expressions(k, faces, tmp, skin):
     """Adds alternative faces to the head material; returns {name: value socket} to switch them on."""
     import os
     import face
-    from kit import lin
+    from kit import GLOW, lin, picture
     head = next(o for o, n, _ in k.parts if n == 'head')
     nt = head.data.materials[0].node_tree
     bsdf = next(n for n in nt.nodes if n.type == 'BSDF_PRINCIPLED')
     out = {}
+    depth = bsdf.inputs['Coat Weight'].links[0].from_socket
+    readers = [ln.to_socket for ln in depth.links]
+    fire = bsdf.inputs['Emission Color']
+    glow = fire.links[0].from_socket if fire.is_linked else None
 
     def mix(fac, a, b):
         n = nt.nodes.new('ShaderNodeMix')
@@ -167,14 +171,23 @@ def expressions(k, faces, tmp, skin):
     for name, c in faces.items():
         path = os.path.join(tmp, f'{k.name}_{name}.png')
         face.paint(c, path)
-        t = nt.nodes.new('ShaderNodeTexImage')
-        t.image = bpy.data.images.load(path)
-        t.image.pack()
-        t.extension = 'CLIP'
+        t, deep, lit = picture(nt, path)
         v = nt.nodes.new('ShaderNodeValue')
         v.label = v.name = 'face: ' + name
         v.outputs[0].default_value = 0
         prev = bsdf.inputs['Base Color'].links[0].from_socket
         nt.links.new(mix(v.outputs[0], prev, mix(t.outputs['Alpha'], (*lin(skin), 1), t.outputs['Color'])), bsdf.inputs['Base Color'])
+        n = nt.nodes.new('ShaderNodeMix')                  # and the depth of its eyes
+        nt.links.new(v.outputs[0], n.inputs[0])
+        nt.links.new(depth, n.inputs[2])
+        nt.links.new(deep, n.inputs[3])
+        depth = n.outputs[0]
+        if glow or lit:
+            glow = mix(v.outputs[0], glow or (0, 0, 0, 1), lit or (0, 0, 0, 1))
         out[name] = v.outputs[0]
+    for sock in readers:
+        nt.links.new(depth, sock)
+    if glow:
+        nt.links.new(glow, fire)
+        bsdf.inputs['Emission Strength'].default_value = GLOW
     return out

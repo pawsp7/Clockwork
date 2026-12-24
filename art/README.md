@@ -49,12 +49,27 @@ python3 art/blender/render.py mitzi --animate --step 2 --scale 0.45 --samples 16
 | | `--animate` on its own | and by name |
 | --- | --- | --- |
 | Alice | Peers at the watch until its hands run away with themselves, and jumps. | `wave`; `twirl`; `ponder`, until an idea arrives |
-| Mitzi | Yawns, stretches, dozes off on her hammer, starts awake and laughs it off. | `wink`, tongue out; `giggle`; `lift`, or trying to: the hammer wins |
+| Mitzi | Yawns, stretches, dozes off on her hammer, starts awake and laughs it off. | `wink`, tongue out; `giggle`; `lift`, one-handed, up onto her shoulder, and a yawn under it |
 | Victoria | Sweeps the dark on both sides, then grounds her spear. | `wine`, eyes shut, off duty; `hair_toss`; `challenge` at spear point |
 | Hestia | Prays, serene, until the candle flares and for a moment her eyes turn red. | `bless`; `laugh`, quietly at first; `snuff`, and what the dark shows |
 | Charon | Flips a ferryman's coin, winks, and rattles her patient in its jar. | `smirk`; `shrug`; `bow` |
 
 For example, `render.py victoria --animate wine`.
+
+## Alice, later on
+
+Two designs follow the story (`volcano_hazard` and `ruins_trap` in `js/story/script.js`). Render them by name, or all three stages side by side with `render.py alice_change`.
+
+| | |
+| --- | --- |
+| `alice_short` | After the Caldera. She has sawn her singed hair off at the jaw, and what she cut is still in her hand. One bow burned; there is soot on her cheeks. No more wide-eyed wonder: chin up, mouth set. |
+| `alice_patch` | After the ruins. An eyepatch over her left eye, with Mitzi's stitches. A button and the headdress are gone, the colours have dulled, and she holds the watch out in front of her like a weapon. Head lowered, very still. |
+
+## Eyes and hair
+
+`face.py` paints each eye in layers and writes two more pictures beside the face: `_deep`, how far the iris lies under the surface, and `_glow`, the light a red eye sheds. `picture()` in `kit.py` uses them so that the iris slides under its lids as the head turns; `deepEyes()` in `gallery/gallery.js` does the same in the browser. Any iris whose middle colour is a strong red glows.
+
+Hair is matte. Its shine is painted into the locks, as a band around the crown.
 
 ## Hestia's other forms
 
@@ -75,4 +90,4 @@ For example, `render.py victoria --animate wine`.
 python3 art/blender/web.py alice gallery/models
 ```
 
-Every name `render.py` knows works, except `cast` and `forms`. To list a new animation on the page, add it to `CAST` in `gallery/gallery.js`. Its sounds go in `CUES` in `gallery/sound.js`, timed to the same seconds as its tracks.
+Every name `render.py` knows works, except `cast`, `forms` and Alice's later designs. To list a new animation on the page, add it to `CAST` in `gallery/gallery.js`. Its sounds go in `CUES` in `gallery/sound.js`, timed to the same seconds as its tracks.

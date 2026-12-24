@@ -4,7 +4,7 @@ import os
 import random
 import numpy as np
 import face
-from kit import HC, Kit, lin, mat, mix, outward, rot, spline, surf
+from kit import HC, HR, Kit, lin, mat, mix, outward, rot, spline, surf
 
 SKIN = '#ffdfcb'
 GOLD = '#f2c25c'
@@ -12,10 +12,14 @@ GOLD = '#f2c25c'
 FACES = {
     'alice': dict(iris=('#0e5a70', '#27a3b8', '#9af0ee'), lash='#3a1c26', browcol='#d47f92', lip='#d2606c', mouth='o', brow=(.012, -.005)),
     'mitzi': dict(iris=('#363f6e', '#7485bb', '#d3e0f8'), lash='#241430', browcol='#7a4a98', lip='#c65a6e', mouth='open', brow=(0, .002), blusha=170),
-    'victoria': dict(iris=('#1d2142', '#434f86', '#93a5d8'), lash='#1a080c', browcol='#6d1826', lip='#c01c28', mouth='lips', brow=(-.03, .012), lid=.13, tilt=.03, mole=True, blusha=80),
+    'victoria': dict(iris=('#363f6e', '#7485bb', '#d3e0f8'), lash='#1a080c', browcol='#6d1826', lip='#c01c28', mouth='lips', brow=(-.03, .012), lid=.13, tilt=.03, mole=True, blusha=80),
     'hestia': dict(iris=('#3c2c36', '#85505c', '#d8a4a6'), lash='#1c1a26', browcol='#b9b4cc', lip='#e0904e', mouth='smile', brow=(.014, -.012), lid=.24, tilt=.005, blusha=70),
     'charon': dict(iris=('#0f4a26', '#2f9448', '#a8ec90'), lash='#2a1810', browcol='#6d4322', lip='#b3543e', mouth='smile', brow=(.004, .012), freckles=True),
 }
+
+# after the Caldera, and after the ruins
+FACES['alice_short'] = {**FACES['alice'], 'mouth': 'firm', 'lid': .14, 'brow': (-.034, .012), 'soot': True, 'blusha': 90}
+FACES['alice_patch'] = {**FACES['alice'], 'mouth': 'firm', 'lid': .30, 'tilt': .03, 'brow': (-.052, .020), 'patch': (1,), 'blusha': 45, 'lip': '#b8586a'}
 
 
 def body(k, fc, tmp):
@@ -86,7 +90,7 @@ def arm(k, s, elbow, hand, skin, sleeve=None, cover=1, w0=.085, flare=1.0, curl=
 class Hair:
     def __init__(self, k, base, dark, light, tip=None, seed=1):
         self.k, self.c = k, (base, dark, light, tip or light)
-        self.m = mat(base, .36, coat=.25, vcol=True)
+        self.m = mat(base, .60, vcol=True)
         self.r = random.Random(seed)
         self.cap_m = mat(mix(base, dark, .6), .5)
 
@@ -95,14 +99,25 @@ class Hair:
         b = b * (1 - max(0, -shade)) + d * max(0, -shade)
         b = b * (1 - max(0, shade)) + l * max(0, shade)
 
-        def f(t):
+        thread = [self.r.uniform(.80, 1.08) for _ in range(20)]
+        at, turn = self.r.uniform(-4, 4), self.r.uniform(.30, .42)
+
+        def f(t, j=0, p=None):
             v = d * (1 - min(1, t / .18)) + b * min(1, t / .18) if t < .18 else b
             u = max(0, (t - .5) / .5) ** 1.4
-            return v * (1 - u) + tip * u
+            v = v * (1 - u) + tip * u
+            # a painted band of light around the crown, and one on whatever hangs clear of the head
+            o = p - HC if p is not None else np.array([0, 0, -1.])
+            r = np.linalg.norm(o)
+            glint = .85 * math.exp(-((math.degrees(math.acos(o[2] / r)) - 41 - at - 3 * (j % 2)) / 6.5) ** 2) if o[2] > 0 and r < 1.1 else 0
+            glint = max(glint, .42 * math.exp(-((t - turn - .02 * (j % 2)) / .06) ** 2) if o[2] < .1 or r >= 1.1 else 0)
+            hi = l + (1 - l) * .22
+            return np.clip((v * (1 - glint) + hi * glint) * thread[j % 20], 0, 1)
         return f
 
-    def lock(self, pts, w=.13, th=.045, blunt=.35, root=.35, shade=None, normal=outward, n=30, ring=12):
+    def lock(self, pts, w=.13, th=.045, blunt=.35, root=.35, shade=None, normal=outward, n=30, ring=16):
         """blunt: 1 keeps the end wide, 0 tapers to a point from halfway."""
+        w, th = w * 1.14, th * 1.65
         s = self.r.uniform(-.45, .45) if shade is None else shade
         start = .45 + .47 * blunt
 
@@ -113,7 +128,7 @@ class Hair:
                 a *= max(.04, (1 - u ** 1.7))
             return w * a
         self.k.sweep(pts, width, self.m, th=lambda t: max(.006, th * min(1, width(t) / w * 1.2)), normal=normal, n=n, ring=ring,
-                     cols=self.cols(s), name='hair')
+                     cols=self.cols(s), name='hair', groove=.11)
 
     def cap(self, front=62, side=66, low=120):
         v, f, idx = [], [], {}
@@ -137,15 +152,17 @@ class Hair:
             ph = u * span
             e = end + arch * u * u + self.r.uniform(-jitter, jitter)
             off = .012 + .018 * (i % 2)
-            self.lock([surf(ph * .9 + part, 10, off), surf(ph * .95, 35, off + .012), surf(ph, 60, off + .012), surf(ph * 1.0, e, off - .005)],
+            self.lock([surf(ph * .9 + part, 10, off), surf(ph * .95, 35, off + .012), surf(ph, 60, off + .012), surf(ph * 1.0, e, off - .035)],
                       w=w, blunt=blunt, th=.04)
 
-    def shell(self, a, b, n, z_end, w=.15, flare=.1, wave=0, blunt=.4, th=.05, waves=2.5, tuck=0, start=10):
+    def shell(self, a, b, n, z_end, w=.15, flare=.1, wave=0, blunt=.4, th=.05, waves=2.5, tuck=0, start=10, under=1, lift=0, shade=None):
         """Locks from the crown over the head, then hanging to z_end. Angles around the head."""
+        if under and n > 5:                               # a second, darker layer beneath gives the hair its body
+            self.shell(a + 3, b - 3, n - 3, (lambda ph: (z_end(ph) if callable(z_end) else z_end) + .07), w * 1.1, flare - .10, wave, blunt, th, waves, tuck, 40, under=0, lift=-.055, shade=-.5)
         for i in range(n):
             ph = a + (b - a) * (i / (n - 1) if n > 1 else 0) + self.r.uniform(-1.5, 1.5)
-            off = .0 + .025 * (i % 2)
-            pts = [surf(ph, t, off + .01) for t in (start, 35, 62, 88)]
+            off = lift + .03 * (i % 2)
+            pts = [surf(ph, t, off + .01) for t in ((start, 35, 62, 88) if start < 35 else (start, 62, 88))]
             base = surf(ph, 92, off + .01)
             d = np.array([math.sin(math.radians(ph)), -math.cos(math.radians(ph)), 0])
             side = np.array([d[1], -d[0], 0])
@@ -156,12 +173,12 @@ class Hair:
             for q in range(1, m + 1):
                 t = q / m
                 z = base[2] + (z1 - base[2]) * t
-                o = flare * t - tuck * math.sin(min(1, t * 1.6) * math.pi / 2) - .03 * math.sin(math.pi * t)
+                o = flare * t - tuck * math.sin(min(1, t * 1.6) * math.pi / 2) + .035 * math.sin(math.pi * t)
                 sw = wave * math.sin(t * waves * 2 * math.pi + phase) * min(1, t * 3)
                 p = base + d * (o + sw * .5) + side * sw
                 p[2] = z
                 pts.append(p)
-            self.lock(pts, w=w, blunt=blunt, th=th, n=44 if wave else 30)
+            self.lock(pts, w=w, blunt=blunt, th=th, n=44 if wave else 30, shade=shade)
 
     def tail(self, path, n=8, r=.13, w=.11, wave=.05, waves=3, th=.06):
         """A full, wavy tail: locks bundled around a centre path."""
@@ -184,18 +201,18 @@ class Hair:
         C = spline(path, 90)
         pts = [p + (.35 + .65 * min(1, 4 * t)) * r * np.array([math.cos(turns * 2 * math.pi * t), math.sin(turns * 2 * math.pi * t), 0])
                for t, p in ((i / 89, p) for i, p in enumerate(C))]
-        self.k.sweep(pts, lambda t: w * (min(1, .5 + 3 * t) if t < .75 else max(.05, 1 - ((t - .75) / .25) ** 1.8 * .95)), self.m, n=110, ring=12,
+        self.k.sweep(pts, lambda t: w * (min(1, .5 + 3 * t) if t < .75 else max(.05, 1 - ((t - .75) / .25) ** 1.8 * .95)), self.m, n=110, ring=16, groove=.06,
                      cols=self.cols(.1), name='ringlet')
 
 
 # ---------------------------------------------------------------- trimmings
 
 def band_pt(a, tilt=-12, off=.05):
-    p = np.array([math.sin(math.radians(a)), 0, math.cos(math.radians(a))]) * (.80 + off)
+    p = np.array([math.sin(math.radians(a)), 0, math.cos(math.radians(a))]) * (HR[0] + off)
     return HC + rot(x=-tilt) @ p + np.array([0, 0, 0])
 
 
-def headband(k, m, ruffle=None, span=78, tilt=12, h=.15, waves=17, off=.055):
+def headband(k, m, ruffle=None, span=78, tilt=12, h=.15, waves=17, off=.105):
     pts = [band_pt(a, tilt, off) for a in np.linspace(-span, span, 25)]
     k.sweep(pts, .055, m, th=.022, normal=outward, n=50, name='band')
     if ruffle:
@@ -206,7 +223,7 @@ def headband(k, m, ruffle=None, span=78, tilt=12, h=.15, waves=17, off=.055):
             for j in range(rows):
                 t = j / (rows - 1)
                 scal = 1 + .22 * abs(math.sin(math.pi * waves * i / n)) if t > .9 else 1
-                p = np.array([math.sin(math.radians(a)), 0, math.cos(math.radians(a))]) * (.80 + off + .01 + h * t * scal * fade)
+                p = np.array([math.sin(math.radians(a)), 0, math.cos(math.radians(a))]) * (HR[0] + off + .01 + h * t * scal * fade)
                 p[1] = .038 * t * math.sin(2 * math.pi * waves * i / n) - .03 * t
                 v.append(HC + rot(x=-tilt) @ p)
         for i in range(n):
@@ -340,29 +357,96 @@ def chain(k, pts, m, step=.035, r=.013):
 
 # ---------------------------------------------------------------- the cast
 
-def alice(tmp):
-    k = Kit('alice')
-    skin = body(k, FACES['alice'], tmp)
-    white, pink = mat('#f8f3f1', .7, sheen=.3), mat('#f2a9b8', .7, sheen=.3, bump=.1)
+def eyepatch(k, m, thread):
+    """Black cloth over her left eye, on two straps that run up under the hair. It follows the face beneath."""
+    from mathutils.bvhtree import BVHTree
+    me = next(o for o, n, _ in k.parts if n == 'head').data
+    tree = BVHTree.FromPolygons([v.co for v in me.vertices], [p.vertices for p in me.polygons])
+
+    def on(x, z, off):
+        hit = tree.ray_cast((x + HC[0], -3, z + HC[2]), (0, 1, 0))[0]
+        return np.array(hit) + np.array([.25 * off * x, -off, 0]) if hit else None
+    cx, cz, v, f, R, S = .285, -.135, [], [], 9, 48
+
+    def rim(r, a):
+        x, z = math.cos(a), math.sin(a)
+        return cx + r * .205 * x * (1 - .16 * max(0, -z)), cz + r * (.165 if z > 0 else .215) * (abs(z) ** .82) * (1 if z > 0 else -1)
+    for i in range(R + 1):
+        r = i / R
+        for j in range(S):
+            v.append(on(*rim(r, 2 * math.pi * j / S), .016 + .040 * math.sqrt(max(0, 1 - r * r))))
+    for i in range(R):
+        for j in range(S):
+            a, b = i * S + j, i * S + (j + 1) % S
+            f.append((a, a + S, b + S, b))
+    k.mesh(v, f, m, 'patch', 1, solid=.012)
+    k.sweep([on(*rim(.97, 2 * math.pi * j / S), .020) for j in range(S + 1)], .009, m, n=96, ring=8, name='patch')
+    for j in range(26):                                                 # Mitzi's stitches
+        a = 2 * math.pi * j / 26
+        k.sweep([on(*rim(.84, a), .044), on(*rim(.84, a + .11), .044)], .0042, thread, n=4, ring=6, name='patch')
+    for path in (((.13, -.02), (-.10, .10), (-.34, .235), (-.56, .36)), ((.46, -.03), (.56, .02), (.66, .10))):
+        P = [p for p in (on(x, z, .010) for x, z in path) if p is not None]
+        k.sweep(P, .021, m, th=.007, normal=lambda p, t: p - HC, n=24, name='patch')
+
+
+def alice_short(tmp):
+    return alice(tmp, 1)
+
+
+def alice_patch(tmp):
+    return alice(tmp, 2)
+
+
+def alice(tmp, later=0):
+    """later: 1 once she has cut her singed hair off with a knife, 2 once the ruins have taken her left eye."""
+    k = Kit(('alice', 'alice_short', 'alice_patch')[later])
+    skin = body(k, FACES[k.name], tmp)
+    white = mat(('#f8f3f1', '#e9dfda', '#cfc5c8')[later], .7, sheen=.3)
+    pink = mat(('#f2a9b8', '#e39dad', '#b97a8c')[later], .7, sheen=.3, bump=.1)
     gold = mat(GOLD, .22, 1)
     legs(k, skin, mat('#f6f0ee', .3, coat=.5), white, .27)
     skirt(k, pink)
     skirt(k, white, z0=.9, z1=.465, r0=.20, r1=.425, n=18, depth=.05, rag=.01)
     k.lathe([(1.02, .238, .188), (.965, .256, .205)], mat('#e08ea2', .5), 48, name='belt', solid=.012)
-    arm(k, -1, (-.45, -.08, 1.02), (-.52, -.36, 1.17), skin, white, .55, flare=1.5)
-    arm(k, 1, (.44, .02, 1.0), (.53, -.10, .79), skin, white, .5, flare=1.5)
-    capelet(k, white, trim=mat('#f2b9c4', .6))
+    # she used to dangle the watch and wonder at it; in the end she holds it out like a weapon
+    o = np.array(((0, 0, 0), (-.02, .02, -.10), (.10, -.12, .05))[later])
+    arm(k, -1, (-.45, -.08, 1.02) + o * .4, (-.52, -.36, 1.17) + o, skin, white, .55, flare=1.5)
+    left = ((.53, -.10, .79), (.36, -.40, 1.10), (.40, -.17, .93))[later]
+    arm(k, 1, ((.44, .02, 1.0), (.46, -.08, .98), (.52, .06, 1.04))[later], left, skin, white, .5, flare=1.5)
+    capelet(k, white, trim=mat(('#f2b9c4', '#d99aa6', '#7c4a5c')[later], .6))
     collar(k, white, .25, z=1.45)
-    for z, y in ((1.24, -.292), (1.12, -.345)):
+    for z, y in ((1.24, -.292), (1.12, -.345))[:2 if later < 2 else 1]:         # one button lost to the needles
         button(k, 0, y, z, gold)
-    bow(k, (0, -.2, 1.40), .10, mat('#e08ea2', .5), rot(x=-15), knot=gold)
+    bow(k, (0, -.2, 1.40), .10, mat(('#e08ea2', '#c97a8e', '#4a2a38')[later], .5), rot(x=-15), knot=gold)
     # the pocket watch, held up on its chain
     k.bone = 'item.R'
-    watch(k, (-.55, -.47, .93), .135, rot(z=-6))
-    chain(k, [(-.55, -.47, 1.12), (-.55, -.45, 1.20), (-.48, -.42, 1.24)], gold)
-    k.bone = ('span', 'item.R', 'spine', -.49, -.22)
-    chain(k, [(-.49, -.42, 1.12), (-.36, -.44, .92), (-.22, -.30, .97)], gold)
+    watch(k, o + (-.55, -.47, .93), .135, rot(z=-6))
+    chain(k, [o + p for p in ((-.55, -.47, 1.12), (-.55, -.45, 1.20), (-.48, -.42, 1.24))], gold)
+    k.bone = ('span', 'item.R', 'spine', -.49 + o[0], -.22)
+    chain(k, [o + (-.49, -.42, 1.12), o * .5 + (-.36, -.44, .92), (-.22, -.30, .97)], gold)
     k.bone = None
+    if later:
+        h = Hair(k, '#f59db0' if later == 1 else '#e78fa6', '#c8607c' if later == 1 else '#a94a68', '#ffc6cf', '#8d4a55' if later == 1 else '#f3b2bf', 4)
+        h.cap()
+        # sawn off at the jaw: blunt, and never quite even
+        saw = random.Random(9)
+        ends = lambda ph: 1.60 + .07 * math.sin(math.radians(ph * 5)) + saw.uniform(-.06, .06) - (.10 if ph > 180 else 0)
+        h.shell(64, 296, 21, ends, w=.165, flare=.07, blunt=.85)
+        h.fringe(13, 60, 80, 8, w=.105, blunt=.7, jitter=5 if later == 1 else 4)
+        for s in (-1, 1):
+            h.shell(min(s * 60, s * 72), max(s * 60, s * 72), 2, 1.66 + .05 * s, w=.10, flare=.01, blunt=.75)
+        if later == 1:                                                  # what she cut off is still in her hand
+            k.bone = 'item.L'
+            for i in range(5):
+                a = 2 * math.pi * i / 5
+                d = np.array([math.cos(a), math.sin(a), 0]) * .035
+                h.lock([left + d * .4 + (0, -.02, .13), left + d * .5 + (0, -.02, 0), left + d * 1.6 + (.03, -.03, -.17), left + d * 1.2 + (.05 + .02 * i, -.02, -.36 - .03 * i)], w=.050, th=.026, blunt=.2, normal=lambda p, t, d=d: d + (0, -.01, 0))
+            k.bone = None
+            headband(k, white, mat('#e6dcda', .75, sheen=.3), tilt=17)
+            bow(k, surf(-82, 66, .13), .17, white, rot(z=-28, y=-12))  # the other one burned
+        else:
+            eyepatch(k, mat('#17141a', .75, sheen=.4, bump=.2), mat('#6d5a86', .7))
+        return k
     h = Hair(k, '#f59db0', '#c8607c', '#ffc6cf', '#ffe3e2', 4)
     h.cap()
     h.shell(75, 285, 17, 1.0, w=.17, flare=-.12, blunt=.5)
@@ -370,7 +454,7 @@ def alice(tmp):
     h.shell(66, 80, 2, 1.45, w=.09, flare=-.02, blunt=.2)
     h.shell(-80, -66, 2, 1.45, w=.09, flare=-.02, blunt=.2)
     for s in (-1, 1):
-        h.tail([(s * .74, .12, 2.38), (s * .98, .12, 2.26), (s * 1.02, .10, 1.85), (s * .92, .08, 1.45), (s * 1.0, .08, 1.0), (s * 1.06, .06, .72)], r=.16, w=.125, wave=.055)
+        h.tail([(s * .78, .12, 2.40), (s * 1.06, .12, 2.28), (s * 1.12, .10, 1.85), (s * 1.02, .08, 1.45), (s * 1.10, .08, 1.0), (s * 1.16, .06, .68)], n=10, r=.215, w=.155, wave=.055)
         bow(k, surf(s * 82, 66, .13), .17, white, rot(z=s * 28, y=s * 12))
     headband(k, white, mat('#ffffff', .75, sheen=.3))
     return k
@@ -398,7 +482,7 @@ def mitzi(tmp):
     heart(k, (0, -.225, 1.445), .05, purple)
     bow(k, (0, -.30, 1.29), .085, black, rot(x=-10))
     # the hammer, parked on the ground so she can lean on it
-    steel, wood = mat('#b9b9c6', .35, .6), mat('#6a4326', .55, bump=.2)
+    steel, wood = mat('#b9b9c6', .42, .85), mat('#6a4326', .55, bump=.2)
     hx, hy = -.70, -.42
     k.bone = 'prop'
     k.rod((hx, hy, .2), (hx, hy, 1.10), .035, wood)
@@ -412,15 +496,15 @@ def mitzi(tmp):
     h.shell(78, 282, 17, 1.62, w=.17, flare=-.16, blunt=.6)
     h.fringe(14, 60, 79, 7, w=.10, blunt=.5, jitter=5)
     for s in (-1, 1):
-        c = HC + np.array([s * .68, .16, .56])
-        k.ball(c, .17, h.cap_m, name='bun')
+        c = HC + np.array([s * .75, .16, .60])
+        k.ball(c, .22, h.cap_m, name='bun')
         for i in range(5):
             a0 = i * 72
-            pts = [c + rot(z=s * 20, y=s * 35) @ (.2 * np.array([math.cos(math.radians(a0 + 26 * j)) * math.sin(math.radians(20 + 23 * j)),
+            pts = [c + rot(z=s * 20, y=s * 35) @ (.255 * np.array([math.cos(math.radians(a0 + 26 * j)) * math.sin(math.radians(20 + 23 * j)),
                                         math.sin(math.radians(a0 + 26 * j)) * math.sin(math.radians(20 + 23 * j)), math.cos(math.radians(20 + 23 * j))])) for j in range(7)]
-            h.lock(pts, w=.10, th=.045, blunt=.9, root=.6, normal=lambda p, t, c=c: (p - c) / np.linalg.norm(p - c))
-        h.ringlet([(s * .74, -.05, 2.36), (s * .84, -.10, 2.1), (s * .84, -.12, 1.7), (s * .76, -.14, 1.3), (s * .80, -.14, 1.05)])
-        h.ringlet([(s * .74, .12, 2.3), (s * .90, .14, 2.0), (s * .92, .14, 1.6), (s * .88, .12, 1.18)], turns=6)
+            h.lock(pts, w=.125, th=.045, blunt=.9, root=.6, normal=lambda p, t, c=c: (p - c) / np.linalg.norm(p - c))
+        h.ringlet([(s * .80, -.05, 2.36), (s * .93, -.08, 2.1), (s * .94, -.10, 1.7), (s * .87, -.12, 1.3), (s * .91, -.12, 1.0)], r=.085, w=.12)
+        h.ringlet([(s * .80, .16, 2.3), (s * 1.02, .20, 2.0), (s * 1.06, .20, 1.6), (s * 1.02, .18, 1.12)], turns=6, r=.085, w=.12)
     headband(k, black, black, h=.10, waves=15)
     for s in (-1, 1):                                                   # cat ears
         b = band_pt(s * 27, 12, .03)
@@ -494,7 +578,7 @@ def horn(k, path, r, tip='#1c1820', bands=2):
     """Ivory going dark at the tip, ringed at the base."""
     a, b = np.array(lin(IVORY)), np.array(lin(tip))
     k.sweep(path, lambda t: r * (1 - t) ** .7 + .006, mat(IVORY, .3, coat=.5, vcol=True), name='horn', ring=20, n=44,
-            cols=lambda t: a + (b - a) * min(1, max(0, (t - .45) / .45)))
+            cols=lambda t, *_: a + (b - a) * min(1, max(0, (t - .45) / .45)))
     Q = spline(path, 44)
     for j in range(4, 4 + 5 * 3, 3):
         d = Q[j + 1] - Q[j]
@@ -639,8 +723,8 @@ def charon(tmp):
         h.lock([surf(a, 12, off), surf(a + (b - a) * .35, 36, off + .012), surf(a + (b - a) * .75, 58, off + .014), surf(b, 74 + 9 * u, off)], w=.13, blunt=.45, th=.04)
     for s in (-1, 1):
         h.shell(min(s * 61, s * 74), max(s * 61, s * 74), 3, 1.62, w=.095, flare=-.05, blunt=.5)
-    k.sweep([HC + rot(x=8) @ np.array([.755 * math.sin(a), -.755 * math.cos(a), .40]) for a in np.linspace(-math.pi, math.pi, 40)], .034, dark, th=.014, normal=outward, n=80, name='strap')
-    c, R = surf(-34, 60, .10), rot(z=-30, x=-24)
+    k.sweep([HC + rot(x=8) @ np.array([.855 * math.sin(a), -.855 * math.cos(a), .40]) for a in np.linspace(-math.pi, math.pi, 40)], .034, dark, th=.014, normal=outward, n=80, name='strap')
+    c, R = surf(-34, 60, .135), rot(z=-30, x=-24)
     k.disc(c, .20, .035, steel, R, name='mirror', bevel=.012)
     k.torus(c + R @ np.array([0, -.02, 0]), .19, .016, mat('#8b8f98', .25, 1), R)
     k.disc(c + R @ np.array([0, -.022, 0]), .035, .02, mat('#22202a', .4), R, name='hole', bevel=.004)
@@ -648,3 +732,5 @@ def charon(tmp):
 
 
 CAST = {'alice': alice, 'mitzi': mitzi, 'victoria': victoria, 'hestia': hestia, 'charon': charon}
+# Alice further down the road: see alice()
+LATER = {'alice_short': alice_short, 'alice_patch': alice_patch}
