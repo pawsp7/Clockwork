@@ -97,6 +97,42 @@
    "h": 1100
   },
   {
+   "file": "forms.webp",
+   "label": "The whole change",
+   "w": 2000,
+   "h": 938
+  },
+  {
+   "file": "hestia_unveiled.webp",
+   "label": "Unveiled",
+   "w": 825,
+   "h": 1100
+  },
+  {
+   "file": "hestia_ascendant.webp",
+   "label": "Ascendant",
+   "w": 825,
+   "h": 1100
+  },
+  {
+   "file": "white_ox.webp",
+   "label": "The White Ox",
+   "w": 1100,
+   "h": 1100
+  },
+  {
+   "file": "white_ox_open.webp",
+   "label": "The White Ox, eyes open",
+   "w": 1100,
+   "h": 1100
+  },
+  {
+   "file": "white_ox_open_face.webp",
+   "label": "Eyes open, close-up",
+   "w": 1100,
+   "h": 1100
+  },
+  {
    "file": "cast.webp",
    "label": "The whole cast",
    "w": 2000,
