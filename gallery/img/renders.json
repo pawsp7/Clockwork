@@ -1,0 +1,132 @@
+{
+ "alice": [
+  {
+   "file": "alice.webp",
+   "label": "Front",
+   "w": 825,
+   "h": 1100
+  },
+  {
+   "file": "alice_face.webp",
+   "label": "Close-up",
+   "w": 825,
+   "h": 1100
+  },
+  {
+   "file": "alice_back.webp",
+   "label": "Back",
+   "w": 825,
+   "h": 1100
+  },
+  {
+   "file": "cast.webp",
+   "label": "The whole cast",
+   "w": 2000,
+   "h": 938
+  }
+ ],
+ "mitzi": [
+  {
+   "file": "mitzi.webp",
+   "label": "Front",
+   "w": 825,
+   "h": 1100
+  },
+  {
+   "file": "mitzi_face.webp",
+   "label": "Close-up",
+   "w": 825,
+   "h": 1100
+  },
+  {
+   "file": "mitzi_back.webp",
+   "label": "Back",
+   "w": 825,
+   "h": 1100
+  },
+  {
+   "file": "cast.webp",
+   "label": "The whole cast",
+   "w": 2000,
+   "h": 938
+  }
+ ],
+ "victoria": [
+  {
+   "file": "victoria.webp",
+   "label": "Front",
+   "w": 825,
+   "h": 1100
+  },
+  {
+   "file": "victoria_face.webp",
+   "label": "Close-up",
+   "w": 825,
+   "h": 1100
+  },
+  {
+   "file": "victoria_back.webp",
+   "label": "Back",
+   "w": 825,
+   "h": 1100
+  },
+  {
+   "file": "cast.webp",
+   "label": "The whole cast",
+   "w": 2000,
+   "h": 938
+  }
+ ],
+ "hestia": [
+  {
+   "file": "hestia.webp",
+   "label": "Front",
+   "w": 825,
+   "h": 1100
+  },
+  {
+   "file": "hestia_face.webp",
+   "label": "Close-up",
+   "w": 825,
+   "h": 1100
+  },
+  {
+   "file": "hestia_back.webp",
+   "label": "Back",
+   "w": 825,
+   "h": 1100
+  },
+  {
+   "file": "cast.webp",
+   "label": "The whole cast",
+   "w": 2000,
+   "h": 938
+  }
+ ],
+ "charon": [
+  {
+   "file": "charon.webp",
+   "label": "Front",
+   "w": 825,
+   "h": 1100
+  },
+  {
+   "file": "charon_face.webp",
+   "label": "Close-up",
+   "w": 825,
+   "h": 1100
+  },
+  {
+   "file": "charon_back.webp",
+   "label": "Back",
+   "w": 825,
+   "h": 1100
+  },
+  {
+   "file": "cast.webp",
+   "label": "The whole cast",
+   "w": 2000,
+   "h": 938
+  }
+ ]
+}

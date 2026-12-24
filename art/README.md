@@ -66,3 +66,13 @@ For example, `render.py victoria --animate wine`.
 | `hestia_ascendant` | The habit splits like a seed husk. Hooves, a halo, and the first hymn-sheet wings. |
 | `white_ox` | The White Ox. Her hair, her fringe and her gold cross are still there, and the habit lies over its back. Its eyes stay closed: it does not need them for you. |
 | `white_ox_open` | The ending, when it opens them. |
+
+## The gallery
+
+`gallery/` is a web page that shows the figurines live. `web.py` exports a character for it, with all her animations baked into one `.glb` and her faces beside it:
+
+```bash
+python3 art/blender/web.py alice gallery/models
+```
+
+Every name `render.py` knows works, except `cast` and `forms`. To list a new animation on the page, add it to `CAST` in `gallery/gallery.js`.

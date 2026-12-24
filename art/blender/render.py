@@ -87,8 +87,8 @@ def main():
     ap.add_argument('--only', default='', help='comma-separated frames: write just those stills')
     ap.add_argument('--threads', type=int, default=0)
     a = ap.parse_args()
-    if a.animate and a.who not in CAST:
-        ap.error('--animate takes one of ' + ', '.join(CAST))
+    if a.animate and a.who not in MOVES:
+        ap.error('--animate takes one of ' + ', '.join(MOVES))
     if a.animate and a.animate not in MOVES[a.who]:
         ap.error(f'{a.who} can: ' + ', '.join(MOVES[a.who]))
     a.out = os.path.abspath(a.out)

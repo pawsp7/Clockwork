@@ -21,6 +21,8 @@ def smooth(a, b, x):
 
 def weights(k, name, bone, P):
     """{bone: weight per vertex} for points P."""
+    if hasattr(k, 'weigh') and not bone:
+        return k.weigh(name, P)
     x, z, one = P[:, 0], P[:, 2], np.ones(len(P))
     if isinstance(bone, str):
         return {bone: one}
@@ -84,7 +86,7 @@ class Rig:
         bone('hips', (0, 0, .82), 'master')
         bone('spine', (0, 0, .97), 'hips')
         bone('skirt', (0, 0, .95), 'hips')
-        bone('head', (0, .02, 1.52), 'spine')
+        bone('head', getattr(k, 'neck', (0, .02, 1.52)), 'spine')
         bone('prop', (*k.prop, .0), 'master') if getattr(k, 'prop', None) else None
         for q, x, y in (('R', -.8, .08), ('L', .8, .08), ('B', 0, .72)):
             bone('hair.' + q, (x, y, 2.2), 'head')

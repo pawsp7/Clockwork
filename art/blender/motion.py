@@ -6,7 +6,7 @@ Hair and skirts follow by themselves, on springs.
 """
 import math
 import numpy as np
-from cast import FACES, GOLD, SKIN
+from cast import FACES, GOLD, OX_FACE, SKIN
 from kit import mat
 from rig import Rig, expressions
 
@@ -357,14 +357,59 @@ def charon_bow():
                 'item.L.rot': [(.75, (0, 0, 0)), (1.5, (-16, 0, 8)), (2.2, (-16, 0, 6)), (3.0, (-10, 0, 0)), (3.8, (0, 0, 0))]}, extra=passenger)
 
 
+def wingbeat(t, T, n, deg, phase=0):
+    b = wave(t, T, n, phase)
+    return {'wing.L.rot': (0, 4 * b, -deg * b), 'wing.R.rot': (0, -4 * b, deg * b)}
+
+
+def drift_pages(t, T, count=4):
+    return {f'page.{i}.{c}': v for i in range(count) for c, v in (('loc', (.05 * wave(t, T, 1, .3 * i), 0, .09 * wave(t, T, 1, .27 * i + .1))), ('rot', (0, 14 * wave(t, T, 1, .4 * i), 10 * wave(t, T, 1, .2 * i))))}
+
+
+def hestia_unveiled():
+    """The same prayer, without the mask."""
+    f = OX_FACE
+    a = hestia()
+    a.update(faces={'blink': {**f, 'shut': BOTH}, 'ox': {**f, 'mouth': 'open', 'lid': .12}})
+    return a
+
+
+def hestia_ascendant():
+    """Lifts off the ground, arms open."""
+    f = {**OX_FACE, 'lid': .16, 'mouth': 'open', 'brow': (-.06, .035)}
+    return dict(T=6, stretch=.15, faces={'blink': {**f, 'shut': BOTH}, 'laugh': {**f, 'shut': BOTH, 'happy': 1}},
+        face=[(0, None), (1.4, 'blink'), (1.52, None), (3.3, 'laugh'), (4.5, None)],
+        tracks={'head.rot': [(0, (2, -6, -3)), (1.6, (4, 8, 5)), (3.2, (-4, 0, 0)), (4.4, (-7, 0, 3))],
+                'spine.rot': [(0, (1, -3, 0)), (1.6, (1, 4, 0)), (3.2, (-3, 0, 0)), (4.4, (-5, 0, 0))],
+                'master.loc': [(0, (0, 0, .03)), (1.5, (0, 0, .12)), (3.0, (0, 0, .05)), (4.5, (0, 0, .16))],
+                'hand.R.loc': [(0, (0, 0, 0)), (2.0, (-.04, -.06, -.12)), (4.3, (-.06, .06, .12))],
+                'hand.L.loc': [(0, (0, 0, 0)), (2.0, (.04, -.06, -.12)), (4.3, (.06, .06, .12))]},
+        extra=lambda t, T: {**wingbeat(t, T, 2, 8), **drift_pages(t, T), 'halo.rot': (3 * wave(t, T, 1), 30 * t / T, 3 * wave(t, T, 1, .25))})
+
+
+def ox_idle(awake):
+    def f():
+        x = dict(FACES['hestia'], ex=.285, ez=.02, mouth='none', blusha=0, browcol='#c9c2d6', bz=.27, brow=(-.07, .035))
+        head = [(0, (0, 0, 0)), (1.4, (4, -7, -2)), (3.0, (-3, 3, 2)), (4.6, (5, 8, 3))] if not awake else [(0, (0, 0, 0)), (1.0, (12, -8, -5)), (1.5, (-9, 4, 4)), (2.4, (-6, 8, 5)), (3.4, (10, -4, -3)), (4.6, (3, 2, 0))]
+        return dict(T=6, faces={'blink': {**x, 'shut': BOTH}} if awake else {}, face=[(0, None), (2.9, 'blink'), (3.03, None)] if awake else [(0, None)],
+            tracks={'head.rot': head, 'spine.rot': [(0, (0, 0, 0)), (3.0, (-1, 0, .6))]},
+            extra=lambda t, T: {**wingbeat(t, T, 1 if not awake else 3, 7 if not awake else 9), **drift_pages(t, T),
+                                'halo.loc': (0, 0, .03 * wave(t, T, 1)), 'halo.rot': (0, 30 * t / T, 0)})
+    return f
+
+
 MOVES = {
     'alice': dict(idle=alice, wave=alice_wave, twirl=alice_twirl, ponder=alice_ponder),
     'mitzi': dict(idle=mitzi, wink=mitzi_wink, giggle=mitzi_giggle, lift=mitzi_lift),
     'victoria': dict(idle=victoria, wine=victoria_wine, hair_toss=victoria_hair_toss, challenge=victoria_challenge),
     'hestia': dict(idle=hestia, bless=hestia_bless, laugh=hestia_laugh, snuff=hestia_snuff),
     'charon': dict(idle=charon, smirk=charon_smirk, shrug=charon_shrug, bow=charon_bow),
+    'hestia_unveiled': dict(idle=hestia_unveiled),
+    'hestia_ascendant': dict(idle=hestia_ascendant),
+    'white_ox': dict(idle=ox_idle(False)),
+    'white_ox_open': dict(idle=ox_idle(True)),
 }
-PROPS = {'mitzi': (-.70, -.42), 'victoria': (-.93, -.40), 'hestia': (-.93, -.40)}
+PROPS = {'mitzi': (-.70, -.42), 'victoria': (-.93, -.40), 'hestia': (-.93, -.40), 'hestia_unveiled': (-.93, -.40)}
 
 
 def animate(k, tmp, move=None):

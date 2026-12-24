@@ -11,6 +11,7 @@ from PIL import Image, ImageDraw
 import face
 from cast import FACES, GOLD, OX_FACE, Hair, arm, bell, body, collar, cross, ears, great_horns, hestia, horn
 from kit import HC, Kit, lin, mat, rot, spline, surf
+from rig import smooth
 
 
 def hymn(path, seed):
@@ -42,7 +43,10 @@ def wings(k, tmp, root, span, lift=0, n=9, fold=1.0, seed=2):
     """Fans of hymn sheets. root: (x, y, z) of the left shoulder; lift raises them, in degrees."""
     r = random.Random(seed)
     pages = [mat('#faf5ea', .75, sss=.1, image=hymn(os.path.join(tmp, f'hymn{i}.png'), i)) for i in range(4)]
+    was = k.bone
     for q in (-1, 1):
+        k.bone = 'wing.L' if q > 0 else 'wing.R'
+        k.pivots[k.bone] = ((q * root[0], root[1], root[2]), 'spine')
         for row, (cnt, ln, w, y) in enumerate(((n, 1, .19, .05), (n - 1, .66, .17, -.03), (n - 3, .38, .15, -.10))):
             for i in range(cnt):
                 u = i / (cnt - 1)
@@ -73,10 +77,13 @@ def wings(k, tmp, root, span, lift=0, n=9, fold=1.0, seed=2):
                 lay = me.uv_layers.new(name='UV')
                 for lp in me.loops:
                     lay.data[lp.index].uv = np.clip(uv[lp.vertex_index], .004, .996)
+    k.bone = was
 
 
 def halo(k, c, R, tilt=0, emit=5, col='#ffe7a6'):
     """A broken ring of light, marked like a clock."""
+    k.bone = 'halo'
+    k.pivots['halo'] = (c, 'head')
     Q = rot(x=90 + tilt)
     k.torus(c, R * .93, R * .018, mat(GOLD, .2, 1), Q, seg=72, name='halo')
     lit = mat(col, emit=emit)
@@ -85,12 +92,15 @@ def halo(k, c, R, tilt=0, emit=5, col='#ffe7a6'):
             continue
         a = rot(y=10 * i)
         k.box(np.array(c) + Q @ a @ np.array([0, 0, R]), (R * .13, R * .05, R * .06), lit, Q @ a, R * .015, 'halo')
+    k.bone = None
 
 
 def loose_pages(k, tmp, spots, s):
     r = random.Random(7)
     m = mat('#faf5ea', .75, image=hymn(os.path.join(tmp, 'loose.png'), 9))
-    for x, y, z in spots:
+    for n, (x, y, z) in enumerate(spots):
+        k.bone = f'page.{n}'
+        k.pivots[k.bone] = ((x, y, z), None)
         Q = rot(r.uniform(-50, 50), r.uniform(-60, 60), r.uniform(-40, 40))
         v, uv = [], []
         for i in range(5):
@@ -102,6 +112,7 @@ def loose_pages(k, tmp, spots, s):
         lay = ob.data.uv_layers.new(name='UV')
         for lp in ob.data.loops:
             lay.data[lp.index].uv = uv[lp.vertex_index]
+    k.bone = None
 
 
 def hoof(k, c, r, m, a=0):
@@ -120,6 +131,7 @@ def ascendant(tmp):
     skin = body(k, {**OX_FACE, 'lid': .16, 'mouth': 'open', 'brow': (-.06, .035)}, tmp)
     black, lining = mat('#17151c', .65, sheen=.35, bump=.12), mat('#8c1420', .6, sheen=.4)
     hide, gold, dark = mat('#f1edf2', .75, sheen=.6), mat(GOLD, .2, 1), mat('#26212a', .3, coat=.5)
+    k.bone = 'master'
     for s in (-1, 1):                                                   # ox legs
         x = s * .17
         k.sweep([(x, .02, .85), (x * 1.15, -.07, .56), (x * 1.2, .09, .32), (x * 1.2, .02, .13)], lambda t: .15 * (1 - t) + .072, hide, name='leg', ring=18, n=20)
@@ -129,6 +141,7 @@ def ascendant(tmp):
             o = np.array([math.sin(a), -math.cos(a), 0])
             k.sweep([p + o * .055, p + o * .10 + np.array([0, 0, -.06]), p + o * .125 + np.array([0, 0, -.15])], lambda t: .035 * (1 - t) + .004, hide, n=6, ring=8, name='tuft')
         hoof(k, (x * 1.2, .0, .0), .115, dark, s * 8)
+    k.bone = None
     k.lathe([(1.40, .125, .12), (1.34, .24, .175), (1.2, .275, .205), (1.0, .235, .19), (.82, .30, .245), (.64, .37, .31), (.52, .40, .335)], hide, 96,
             lambda p, t: (1 + .05 * t * math.cos(9 * p), -.05 * t ** 3 * (1 + math.cos(9 * p))), name='hide', solid=.02)
     # the habit, split down the front and curling back like a seed husk
@@ -165,7 +178,9 @@ def ascendant(tmp):
     great_horns(k, 1.0)
     ears(k, s=1.1)
     cross(k, surf(60, 74, .085), .17, gold, rot(z=52))
+    k.bone = 'hips'
     tail(k, h, [(0, .2, .95), (.25, .55, .75), (.55, .62, .85), (.80, .5, 1.05)], .035, hide, .30)
+    k.bone = None
     loose_pages(k, tmp, [(-1.25, -.3, .75), (1.32, -.2, .62), (-1.05, .2, 2.95), (1.18, .1, 3.05)], .26)
     return k
 
@@ -180,8 +195,17 @@ def tail(k, h, path, r, m, tuft):
         h.lock([P[-1] - d * .04, P[-1] + d * tuft * .45 + o * tuft * .22, P[-1] + d * tuft + o * tuft * .06 + np.array([0, 0, -.05])], w=tuft * .2, th=tuft * .12, blunt=.1, normal=lambda p, t, o=o: o + np.array([.1, -.2, .1]))
 
 
+def ox_weights(name, P):
+    """An ox is all neck and shoulders: the head turns, the trunk breathes, the feet stay put."""
+    y, z = P[:, 1], P[:, 2]
+    low = smooth(1.15, .45, z)
+    head = smooth(-.80, -1.30, y) * smooth(1.25, 1.75, z) * (1 - low)
+    return {'head': head, 'spine': 1 - low - head, 'master': low}
+
+
 def white_ox(tmp, awake=False):
     k = Kit('white_ox_open' if awake else 'white_ox')
+    k.weigh, k.neck = ox_weights, (0, -.85, 2.0)
     hide, gold = mat('#f3eff0', .62, sss=.08, sheen=.5), mat(GOLD, .2, 1)
     black, dark, pink = mat('#17151c', .65, sheen=.35, bump=.12), mat('#2a242c', .3, coat=.5), mat('#ecc8c4', .5, sss=.2)
     # the body: overlapping masses, fused by a voxel remesh

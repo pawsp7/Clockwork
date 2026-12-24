@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#120d16">
+<title>Clockwork figurines</title>
+<meta name="claude:search" content="An interactive 3D gallery of the figurines from Clockwork, a pixel-art RPG set in the underground town of Gehenna. Pick Alice, Mitzi, Victoria, Hestia or Charon, turn her around on a clock-face plinth and play her animations; Hestia also changes, step by step, into the winged White Ox. A dark character-select screen with a model viewer, playback controls and a strip of Blender renders.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' shape-rendering='crispEdges'%3E%3Crect x='5' width='6' height='2' fill='%23c8a860'/%3E%3Crect x='2' y='3' width='12' height='12' fill='%23c8a860'/%3E%3Crect x='3' y='4' width='10' height='10' fill='%23f2eee8'/%3E%3Crect x='7' y='5' width='2' height='5' fill='%23241e28'/%3E%3Crect x='8' y='9' width='3' height='1' fill='%23241e28'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="gallery.css">
+<script type="importmap">{"imports":{"three":"./lib/three.module.js"}}</script>
+</head>
+<body>
+<main id="stage">
+  <canvas id="view" tabindex="0" aria-label="3D figurine. Drag to turn her."></canvas>
+  <p id="wait" role="status">Winding the clock…</p>
+
+  <section id="who" aria-live="polite">
+    <h1 id="name">Alice</h1>
+    <p id="line"></p>
+    <div id="forms" role="group" aria-label="Forms"></div>
+    <div id="moves" role="group" aria-label="Animations"></div>
+  </section>
+
+  <div id="play">
+    <button id="toggle" class="sq" aria-label="Pause"></button>
+    <input id="scrub" type="range" min="0" max="1" step="0.001" value="0" aria-label="Position in the animation">
+    <button id="speed" aria-label="Speed">1×</button>
+    <button id="spin" aria-pressed="false">Turntable</button>
+    <button id="closer" aria-pressed="false">Close-up</button>
+    <button id="reset">Reset view</button>
+  </div>
+
+  <nav id="cast" aria-label="Characters"></nav>
+</main>
+
+<section id="renders">
+  <div class="head">
+    <h2>Rendered in Blender</h2>
+    <p id="rline"></p>
+  </div>
+  <div id="strip" tabindex="0" aria-label="Renders"></div>
+</section>
+
+<footer>
+  <p>Every figurine is modelled, rigged and animated in code, after the sprites and portraits of <a href="https://pawsp7.github.io/Clockwork/">Clockwork</a>.</p>
+  <p class="keys">Keys: <kbd>1</kbd>–<kbd>4</kbd> animations, <kbd>←</kbd> <kbd>→</kbd> characters, <kbd>space</kbd> pause</p>
+</footer>
+
+<dialog id="big" aria-label="Render"><button id="shut" class="sq" aria-label="Close">×</button><div id="frame"></div><p id="cap"></p></dialog>
+<script type="module" src="gallery.js"></script>
+</body>
+</html>
