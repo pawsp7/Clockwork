@@ -1,0 +1,136 @@
+"""Builds Clockwork's cast in Blender and renders them with Cycles.
+
+    pip install bpy pillow
+    python art/blender/render.py alice --out art/renders          # one character
+    python art/blender/render.py cast --out art/renders           # all five together
+Options: --transparent, --save (also writes a .blend), --scale 0.5, --samples 32, --view back|side|face
+"""
+import argparse
+import math
+import os
+import sys
+import tempfile
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import bpy
+import numpy as np
+from mathutils import Vector
+from cast import CAST, GOLD
+from kit import Kit, lin, mat, rot
+
+# backdrop, rim light, glow
+MOOD = {
+    'alice': ('#6b5566', '#ffc4d6', '#ff9fb8'), 'mitzi': ('#4d4462', '#d2b8ff', '#b07cf0'),
+    'victoria': ('#57343a', '#ff9a90', '#f0483c'), 'hestia': ('#44465c', '#b8c4ff', '#ffd8a0'),
+    'charon': ('#55483a', '#ffc070', '#ffcf80'), 'cast': ('#4a4258', '#dcc8ff', '#ffb870'),
+}
+ORDER = ['charon', 'mitzi', 'alice', 'victoria', 'hestia']
+
+
+def light(name, loc, target, size, power, col):
+    d = bpy.data.lights.new(name, 'AREA')
+    d.size, d.energy, d.color = size, power, lin(col)
+    o = bpy.data.objects.new(name, d)
+    o.location = loc
+    o.rotation_euler = (Vector(target) - Vector(loc)).to_track_quat('-Z', 'Y').to_euler()
+    bpy.context.scene.collection.objects.link(o)
+
+
+def stage(who, wide):
+    """A clock-dial plinth, and a great clock on the wall behind."""
+    k = Kit('stage')
+    wall, _, glow = MOOD[who]
+    r = 5.2 if wide else 1.25
+    brass, dark = mat('#d9a858', .35, .7), mat('#3a3142', .5)
+    k.lathe([(-.20, .01, .01), (-.20, r * 1.04, r * 1.04), (-.05, r * 1.04, r * 1.04), (-.015, r * 1.03, r * 1.03), (0, r, r), (0, r * .99, r * .99), (0, .01, .01)], dark, 128, name='plinth', sub=0)
+    k.lathe([(-.17, r * 1.045, r * 1.045), (-.09, r * 1.045, r * 1.045)], brass, 128, name='rim', solid=.02, sub=0)
+    for i in range(60 if not wide else 120):
+        a = math.radians(i * (6 if not wide else 3))
+        big = i % 5 == 0
+        L = .12 if big else .05
+        k.box(((r * .92) * math.sin(a), -(r * .92) * math.cos(a), .004), (.026 if big else .012, L, .012), brass, rot(z=math.degrees(a)), .001, 'tick')
+    m = mat(wall, .9)
+    k.mesh([(-30, 4.5, -.2), (30, 4.5, -.2), (30, 4.5, 20), (-30, 4.5, 20)], [(0, 1, 2, 3)], m, 'wall', 0)
+    k.mesh([(-30, -20, -.2), (30, -20, -.2), (30, 4.5, -.2), (-30, 4.5, -.2)], [(0, 1, 2, 3)], m, 'floor', 0)
+    R, cz = (3.3, 2.1) if wide else (1.85, 1.95)
+    ring, y = mat('#8a6a48', .4, .8), 4.1 if wide else 3.3
+    k.torus((0, y, cz), R, .06, ring, seg=128)
+    k.torus((0, y, cz), R * .8, .025, ring, seg=128)
+    lit = mat(glow, emit=1.5)
+    for i in range(12):
+        Q = rot(y=30 * i)
+        k.box(np.array([0, y, cz]) + Q @ np.array([0, 0, R * .9]), (.09 if i % 3 else .16, .05, R * .13), lit, Q, .01, 'hour')
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('who', choices=[*CAST, 'cast'])
+    ap.add_argument('--out', default='.')
+    ap.add_argument('--scale', type=float, default=1)
+    ap.add_argument('--samples', type=int, default=160)
+    ap.add_argument('--view', default='front', choices=['front', 'back', 'side', 'face'])
+    ap.add_argument('--transparent', action='store_true')
+    ap.add_argument('--save', action='store_true')
+    ap.add_argument('--threads', type=int, default=0)
+    a = ap.parse_args()
+    a.out = os.path.abspath(a.out)
+    os.makedirs(a.out, exist_ok=True)
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    sc = bpy.context.scene
+    wide = a.who == 'cast'
+    with tempfile.TemporaryDirectory() as tmp:
+        for i, n in enumerate(ORDER if wide else [a.who]):
+            k = CAST[n](tmp)
+            if wide:
+                x = (i - 2) * 2.15
+                k.root.location = (x, .3 * abs(i - 2) - .6, 0)
+                k.root.rotation_euler[2] = -math.radians((i - 2) * 6)
+            else:
+                k.root.rotation_euler[2] = math.radians({'front': -9, 'back': 162, 'side': -65, 'face': 0}[a.view])
+    if not a.transparent:
+        stage(a.who, wide)
+    _, rim, glow = MOOD[a.who]
+    s = 2.3 if wide else 1
+    light('key', (-2.4 * s, -5.0 * s, 3.6 * s), (0, 0, 1.7), 2.0 * s, 330 * s * s, '#fff0e2')
+    light('fill', (2.4 * s, -5.6 * s, 1.5 * s), (0, 0, 1.6), 3.5 * s, 210 * s * s, '#d8dcff')
+    light('rimL', (-2.8 * s, 2.3 * s, 3.4 * s), (0, 0, 1.8), 1.3 * s, 170 * s * s, rim)
+    light('rimR', (2.8 * s, 2.3 * s, 3.0 * s), (0, 0, 1.6), 1.3 * s, 170 * s * s, glow)
+    w = bpy.data.worlds.new('world')
+    sc.world = w
+    w.use_nodes = True
+    bg = next((n for n in w.node_tree.nodes if n.type == 'BACKGROUND'), None)
+    bg.inputs[0].default_value = (*lin('#8a86a8'), 1)
+    bg.inputs[1].default_value = .7
+
+    cam = bpy.data.cameras.new('cam')
+    co = bpy.data.objects.new('cam', cam)
+    sc.collection.objects.link(co)
+    sc.camera = co
+    cam.lens = 70
+    tall = a.who in ('victoria', 'hestia')
+    if wide:
+        res, loc, tgt = (2560, 1200), (0, -23.5, 3.2), (0, 0, 1.6)
+    else:
+        res, loc, tgt = (1200, 1600), (0, -9.3 if tall else -8.6, 2.3), (0, 0, 1.72 if tall else 1.5)
+        if a.view == 'face':
+            loc, tgt = (0, -5.2, 2.25), (0, 0, 2.05)
+    co.location = loc
+    co.rotation_euler = (Vector(tgt) - Vector(loc)).to_track_quat('-Z', 'Y').to_euler()
+
+    sc.render.engine = 'CYCLES'
+    sc.cycles.samples = a.samples
+    sc.cycles.use_denoising = True
+    sc.cycles.max_bounces = 8
+    sc.render.film_transparent = a.transparent
+    sc.render.resolution_x, sc.render.resolution_y = (int(v * a.scale) for v in res)
+    sc.view_settings.view_transform = 'Khronos PBR Neutral'
+    if a.threads:
+        sc.render.threads_mode, sc.render.threads = 'FIXED', a.threads
+    name = a.who + ('' if a.view == 'front' else '_' + a.view) + ('_transparent' if a.transparent else '')
+    if a.save:
+        bpy.ops.wm.save_as_mainfile(filepath=os.path.join(a.out, a.who + '.blend'), compress=True)
+    sc.render.filepath = os.path.join(a.out, name + '.png')
+    bpy.ops.render.render(write_still=True)
+
+
+main()
