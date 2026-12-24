@@ -27,10 +27,13 @@ def body(k, fc, tmp):
         x, y, z = p
         if z < 0:
             t = min(1, -z / .7)
-            z *= 1 - .09 * t
-            x *= 1 - .27 * t ** 1.9
-            y *= 1 - .16 * t ** 2
-            y -= .05 * t ** 2
+            z *= 1 - .11 * t ** 1.5                     # a short face, widest at the cheeks, with a small soft chin
+            x *= 1 + .085 * math.sin(math.pi * min(1, t / .92)) - .05 * t ** 4
+            y *= 1 - .10 * t ** 2
+            y -= .035 * t ** 2
+            if y < 0:
+                y -= .02 * math.exp(-((abs(x) - .36) / .17) ** 2 - ((t - .52) / .24) ** 2)
+                z -= .018 * math.exp(-(x / .13) ** 2) * t ** 6
         if y < 0:                                     # flatter face, soft cheeks, a button nose
             y *= .97
             y -= .045 * math.exp(-((x / .045) ** 2 + ((z + .285) / .045) ** 2))

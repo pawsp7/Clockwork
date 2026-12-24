@@ -48,7 +48,7 @@ def ell(d, x, z, rx, rz, col):
 
 def shut(img, side, c):
     """A closed eye: a soft downward curve with lashes."""
-    ex, z, lash = side * c.get('ex', .275), c.get('ez', -.13) - .045, (*rgb(c['lash']), 255)
+    ex, z, lash = side * c.get('ex', .275), c.get('ez', -.145) - .045, (*rgb(c['lash']), 255)
     up = c.get('happy', 0) * .12
     stroke(img, bez((ex - side * .14, z), (ex, z - .1 + up * 1.9), (ex + side * .15, z + .01)), (.012, .03, .026), lash)
     for a, b in (((.15, .01), (.2, .0)), ((.115, -.02), (.16, -.05))):
@@ -66,7 +66,7 @@ def brow(img, side, c, ex, dz=0):
 def eye(img, side, c):
     if side in c.get('shut', ()):
         return shut(img, side, c)
-    ex, ez, w, h = side * c.get('ex', .275), c.get('ez', -.13), .150, c.get('eh', .175)
+    ex, ez, w, h = side * c.get('ex', .275), c.get('ez', -.145), .162, c.get('eh', .175) * 1.09
     lid = c.get('lid', 0)            # 0 wide open .. 1 closed
     tilt = c.get('tilt', .015)       # outer corner lift
     top = ez + h * (1 - lid * 1.4)
@@ -80,7 +80,7 @@ def eye(img, side, c):
     ball = Image.new('RGBA', img.size, (252, 250, 252, 255))
     d = ImageDraw.Draw(ball)
     dark, mid, light = (rgb(k) for k in c['iris'])
-    ix, iz, rx, rz = ex - side * .008, ez - .006, .108, h * .93
+    ix, iz, rx, rz = ex - side * .008, ez - .006, .118, h * .93
     ell(d, ix, iz, rx, rz, (*dark, 255))
     # vertical gradient inside the iris
     grad = Image.new('RGBA', (1, 256))

@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from './lib/GLTFLoader.js';
 import { OrbitControls } from './lib/OrbitControls.js';
 import { RoomEnvironment } from './lib/RoomEnvironment.js';
+import { Sound } from './sound.js';
 
 /* ---------------------------------------------------------------- who and what */
 
@@ -228,7 +229,7 @@ function paintUi() {
 
 async function go(id, m, quiet) {
   const same = id === who;
-  if (same && m === move && act) { act.time = 0; if (paused) toggle(false); return; }
+  if (same && m === move && act) { act.time = 0; heard = 0; if (paused) toggle(false); return; }
   who = id; move = m;
   const mine = ++ticket;
   paintUi();
@@ -261,6 +262,8 @@ async function go(id, m, quiet) {
   a.reset().play();
   if (act && act !== a && !calm) { a.crossFadeFrom(act, 0.18, false); } else if (act && act !== a) act.stop();
   act = a;
+  heard = 0;
+  round = 0;
   ahead();
 }
 
@@ -310,6 +313,7 @@ addEventListener('keydown', (e) => {
   const c = BY[who] || CAST[0];
   const m = Object.keys(c.moves)[e.key - 1];
   if (m) return go(who, m);
+  if (e.key === 'm') return hush(!loud);
   if (e.key === ' ' && !e.target.matches('button, a')) { e.preventDefault(); return toggle(); }
   const step = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
   if (step && !e.target.closest?.('#strip')) {
@@ -319,6 +323,40 @@ addEventListener('keydown', (e) => {
   }
 });
 addEventListener('hashchange', () => { const r = ROUTES[location.hash.slice(1)]; if (r) go(...r, true); });
+
+/* ---------------------------------------------------------------- sound */
+
+let sound = null, heard = -1, round = 0, loud = true;
+try { loud = localStorage.getItem('clockwork.gallery.sound') !== 'off'; } catch { /* storage may be blocked */ }
+
+/** Browsers only allow sound after a click or a key, so the first one starts it. */
+function wake() {
+  if (!loud) return;
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (!AC) return;
+  if (!sound) { sound = new Sound(new AC()); heard = act ? act.time : -1; }
+  if (sound.ctx.state !== 'running') sound.ctx.resume().catch(() => {});
+}
+function hush(on) {
+  loud = on;
+  $('sound').setAttribute('aria-pressed', loud);
+  wake();
+  sound?.level.gain.setTargetAtTime(loud ? 1 : 0, sound.ctx.currentTime, 0.03);
+  try { localStorage.setItem('clockwork.gallery.sound', loud ? 'on' : 'off'); } catch { /* fine */ }
+}
+$('sound').setAttribute('aria-pressed', loud);
+$('sound').onclick = () => hush(!loud);
+for (const e of ['pointerup', 'keydown']) addEventListener(e, (ev) => { if (!ev.target.closest?.('#sound')) wake(); });
+document.addEventListener('visibilitychange', () => { if (sound) document.hidden ? sound.ctx.suspend() : loud && sound.ctx.resume(); });
+
+/** Plays what the animation has just moved past. */
+function listen(t, T) {
+  if (!sound || !loud || paused || sound.ctx.state !== 'running') { heard = t; return; }
+  const now = sound.ctx.currentTime + 0.01;
+  if (t < heard) { sound.span(who, move, T, heard, T, now, round, speed); round++; heard = 0; }
+  sound.span(who, move, T, Math.max(0, heard), t, now, round, speed);
+  heard = t;
+}
 
 /* ---------------------------------------------------------------- the loop */
 
@@ -340,6 +378,7 @@ renderer.setAnimationLoop((now) => {
   if (!seen || !cur || !act) return;
   cur.mixer.update(paused ? 0 : dt * speed);
   const info = cur.meta.moves[move], T = act.getClip().duration, t = act.time % T;
+  listen(t, T);
   if (info) {
     let f = info.faces[0][1];
     for (const [at, file] of info.faces) if (at <= t + 1e-3) f = file;

@@ -75,4 +75,4 @@ For example, `render.py victoria --animate wine`.
 python3 art/blender/web.py alice gallery/models
 ```
 
-Every name `render.py` knows works, except `cast` and `forms`. To list a new animation on the page, add it to `CAST` in `gallery/gallery.js`.
+Every name `render.py` knows works, except `cast` and `forms`. To list a new animation on the page, add it to `CAST` in `gallery/gallery.js`. Its sounds go in `CUES` in `gallery/sound.js`, timed to the same seconds as its tracks.
