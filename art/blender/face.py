@@ -280,7 +280,7 @@ def paint(c, path):
     if c.get('freckles'):
         for s in (-1, 1):
             for dx, dz in ((0, 0), (.04, .018), (-.04, .014)):
-                ell(ImageDraw.Draw(img), s * .38 + dx, -.32 + dz, .008, .008, (*rgb('#c98660'), 200))
+                ell(ImageDraw.Draw(img), s * .43 + dx, -.395 + dz, .008, .008, (*rgb('#c98660'), 200))
     img.save(path)
     deep.resize((N // 2, N // 2), Image.LANCZOS).save(deep_path(path))
     if lit.getbbox():
