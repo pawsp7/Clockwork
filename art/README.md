@@ -90,7 +90,7 @@ Hair is matte. Its shine is painted into the locks, as a band around the crown.
 
 ## The gallery
 
-`gallery/` is a web page that shows the figurines live. `web.py` exports a character for it, with all her animations baked into one `.glb` and her faces beside it:
+`gallery/` is a web page that shows the figurines live, at <https://clockwork-gallery-zeta.vercel.app>. Vercel redeploys it whenever `gallery/` changes on `main`. `web.py` exports a character for it, with all her animations baked into one `.glb` and her faces beside it:
 
 ```bash
 python3 art/blender/web.py alice gallery/models
