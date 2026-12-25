@@ -19,6 +19,36 @@
    "h": 1100
   },
   {
+   "file": "alice_change.webp",
+   "label": "How she changes",
+   "w": 2000,
+   "h": 1000
+  },
+  {
+   "file": "alice_short_face.webp",
+   "label": "Hair cut",
+   "w": 825,
+   "h": 1100
+  },
+  {
+   "file": "alice_short.webp",
+   "label": "Hair cut, full figure",
+   "w": 825,
+   "h": 1100
+  },
+  {
+   "file": "alice_patch_face.webp",
+   "label": "Eyepatch",
+   "w": 825,
+   "h": 1100
+  },
+  {
+   "file": "alice_patch.webp",
+   "label": "Eyepatch, full figure",
+   "w": 825,
+   "h": 1100
+  },
+  {
    "file": "cast.webp",
    "label": "The whole cast",
    "w": 2000,
