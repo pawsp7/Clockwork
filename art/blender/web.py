@@ -24,13 +24,15 @@ from face import deep_path
 from forms import FORMS
 import kit
 from kit import _mats, lin
-from motion import FPS, MOVES, PROPS, animate, wineglass
+from motion import FPS, MOVES, PROPS, animate, ferry_pole, love, red_rose, wineglass
 from rig import weights
 
 kit.GROOVES = .25
 ALL = {**CAST, **LATER, **FORMS}
 # parts that only appear in one animation: joint -> (move, joint it copies)
-GUEST = {'coin': ('idle', 'coin'), 'glass': ('wine', 'item.L')}
+GUEST = {'coin': ('idle', 'coin'), 'glass': ('wine', 'item.L'), 'rose': ('rose', 'item.L'), 'heart': ('kiss', 'heart'), 'pole': ('ferry', 'item.R')}
+# and what builds them, where the everyday animation (which the mesh comes from) goes without
+BRINGS = {'mitzi': {'heart': love}, 'victoria': {'glass': wineglass, 'rose': red_rose}, 'charon': {'pole': ferry_pole}}
 UP = np.array([[1, 0, 0], [0, 0, 1], [0, -1, 0.]])        # Blender's Z up to glTF's Y up
 
 
@@ -181,9 +183,10 @@ def main(who, out):
             faces = {e: keep_face(e, os.path.join(tmp, f'{k.name}_{e}.png'), False) for e in a['faces']}
             meta['moves'][mv] = {'seconds': F / FPS, 'faces': [[t, faces.get(e, base)] for t, e in a['face']], **({'dim': [round(x, 2) for x in dim[::2]]} if any(dim) else {})}
             meta['face'] = base
-        if who == 'victoria':
-            wineglass(k)
-            k.parts = [(o, n, 'glass' if b == 'item.L' else b) for o, n, b in k.parts]
+        for j, make in BRINGS.get(who, {}).items():
+            n = len(k.parts)
+            make(k)
+            k.parts[n:] = [(o, name, j) for o, name, _ in k.parts[n:]]
         used, groups = set(), {}
         for ob, name, spec in k.parts:
             v, t = geometry(ob)

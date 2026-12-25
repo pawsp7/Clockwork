@@ -8,7 +8,7 @@ Standalone pixel art of Clockwork's cast and world. None of it is used by the ga
 | `watch/` | *Through the Watch*: Alice falling through the pocket watch into Gehenna. 128×128 and 1024×1024 (8×) as PNG and `.psp`, plus a looping animated GIF. |
 | `src/` | The Python scripts that draw the portraits and the watch, and the PSP converter. |
 | `renders/` | The cast as 3D figurines, modelled and rendered in Blender: for each character a front view, a `_face` close-up, a `_back` view and a `_transparent` cut-out (1200×1600), plus `cast.png` with all five (2560×1200). Each `.blend` is that character's front-view scene, ready to open and render. Hestia's other forms are here too: `hestia_unveiled`, `hestia_ascendant`, `white_ox` and `white_ox_open`, with `forms.png` showing the whole change. |
-| `animations/` | Four looping animations of each figurine and each of Hestia's other forms, and two of each of Alice's later looks, as `.mp4` (540×720) and `.gif` (360×480), 12 frames a second. Each `.blend` holds the posable skeleton, the facial expressions and all the keys, at 24 frames a second. |
+| `animations/` | Looping animations: nine of each figurine, four of each of Hestia's other forms, and two of each of Alice's later looks, as `.mp4` (540×720) and `.gif` (360×480), 12 frames a second. Each `.blend` holds the posable skeleton, the facial expressions and all the keys, at 24 frames a second. |
 | `blender/` | The Python scripts that build and render those figurines. |
 
 ## Redrawing
@@ -48,11 +48,11 @@ python3 art/blender/render.py mitzi --animate --step 2 --scale 0.45 --samples 16
 
 | | `--animate` on its own | and by name |
 | --- | --- | --- |
-| Alice | Peers at the watch until its hands run away with themselves, and jumps. | `wave`; `twirl`; `ponder`, until an idea arrives |
-| Mitzi | Yawns, stretches, dozes off on her hammer, starts awake and laughs it off. | `wink`, tongue out; `giggle`; `lift`, one-handed, up onto her shoulder, and a yawn under it |
-| Victoria | Sweeps the dark on both sides, then grounds her spear. | `wine`, eyes shut, off duty; `hair_toss`; `challenge` at spear point |
-| Hestia | Prays, serene, until the candle flares and for a moment her eyes turn red. | `bless`; `laugh`, quietly at first; `snuff`, and what the dark shows |
-| Charon | Flips a ferryman's coin, winks, and rattles her patient in its jar. | `smirk`; `shrug`; `bow` |
+| Alice | Peers at the watch until its hands run away with themselves, and jumps. | `wave`; `twirl`; `ponder`, until an idea arrives; `skip`; `curtsy`, and nearly topple; `swing` the watch until everything spins; `peek` round corners; `shiver` |
+| Mitzi | Yawns, stretches, dozes off on her hammer, starts awake and laughs it off. | `wink`, tongue out; `giggle`; `lift`, one-handed, up onto her shoulder, and a yawn under it; `cat`, since she has the ears; `kiss`; `spin` the hammer and yawn while it goes; `pout`; `dance` |
+| Victoria | Sweeps the dark on both sides, then grounds her spear. | `wine`, eyes shut, off duty; `hair_toss`; `challenge` at spear point; `salute`; `guard`, between you and her sister; `soften`, until she is caught; `rose`; `laugh`, then a very straight face |
+| Hestia | Prays, serene, until the candle flares and for a moment her eyes turn red. | `bless`; `laugh`, quietly at first; `snuff`, and what the dark shows; `hush`; `knock` three times, and be answered; `offer` a light; `hymn`; `tilt`, further than a neck should |
+| Charon | Flips a ferryman's coin, winks, and rattles her patient in its jar. | `smirk`; `shrug`; `bow`; `examine` her patient; `juggle` the jar; `ferry`, on a river that dried up; `cackle`; `pronounce` you dead |
 | `alice_short` | Looks down at what she cut off, closes her fist on it, and is done looking. | `startle`: a sound behind her, and the watch goes up |
 | `alice_patch` | Turns until her good eye has you, and waits. | `stand`, between you and everyone behind her |
 | `hestia_unveiled` | The same prayer, without the mask. | `stare`; `flare`, as the flame climbs to meet her; `toss`, horns first |
@@ -90,7 +90,7 @@ Hair is matte. Its shine is painted into the locks, as a band around the crown.
 
 ## The gallery
 
-`gallery/` is a web page that shows the figurines live. `web.py` exports a character for it, with all her animations baked into one `.glb` and her faces beside it:
+`gallery/` is a web page that shows the figurines live, at <https://clockwork-gallery-zeta.vercel.app>. Vercel redeploys it whenever `gallery/` changes on `main`. `web.py` exports a character for it, with all her animations baked into one `.glb` and her faces beside it:
 
 ```bash
 python3 art/blender/web.py alice gallery/models

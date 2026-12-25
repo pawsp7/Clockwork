@@ -8,15 +8,15 @@ import { Sound } from './sound.js';
 
 const CAST = [
   { id: 'alice', name: 'Alice', tint: '#ffa8c4', wall: '#6b5066', line: 'Fell through a pocket watch. Sees one move ahead.',
-    moves: { idle: 'Check the watch', wave: 'Wave', twirl: 'Twirl', ponder: 'Have an idea' } },
+    moves: { idle: 'Check the watch', wave: 'Wave', twirl: 'Twirl', ponder: 'Have an idea', skip: 'Skip', curtsy: 'Curtsy', swing: 'Swing the watch', peek: 'Peek', shiver: 'Shiver' } },
   { id: 'mitzi', name: 'Mitzi', tint: '#c3a2ff', wall: '#4d4168', line: 'Hosts gatherings. Avoids effort. Notices more than she lets on.',
-    moves: { idle: 'Doze off', wink: 'Wink', giggle: 'Giggle', lift: 'Shoulder the hammer' } },
+    moves: { idle: 'Doze off', wink: 'Wink', giggle: 'Giggle', lift: 'Shoulder the hammer', cat: 'Be a cat', kiss: 'Blow a kiss', spin: 'Spin the hammer', pout: 'Pout', dance: 'Dance' } },
   { id: 'victoria', name: 'Victoria', tint: '#ff8a86', wall: '#5e3038', line: 'Steps in front of her sister. Always.',
-    moves: { idle: 'Keep watch', wine: 'Sip wine', hair_toss: 'Toss her hair', challenge: 'Challenge' } },
+    moves: { idle: 'Keep watch', wine: 'Sip wine', hair_toss: 'Toss her hair', challenge: 'Challenge', salute: 'Salute', guard: 'Shield her sister', soften: 'Soften', rose: 'Smell a rose', laugh: 'Laugh' } },
   { id: 'hestia', name: 'Hestia', tint: '#e8dcff', wall: '#44465f', line: 'Keeper of the White Ox gospel. Her strength is her own business.',
-    moves: { idle: 'Pray', bless: 'Bless', laugh: 'Laugh', snuff: 'Snuff the candle' } },
+    moves: { idle: 'Pray', bless: 'Bless', laugh: 'Laugh', snuff: 'Snuff the candle', hush: 'Hush', knock: 'Knock three times', offer: 'Offer a light', hymn: 'Sing a hymn', tilt: 'Tilt her head' } },
   { id: 'charon', name: 'Charon', tint: '#ffc878', wall: '#5c4a36', line: 'Runs the clinic. Says everyone here is dead. Nobody believes her.',
-    moves: { idle: 'Flip the coin', smirk: 'Smirk', shrug: 'Shrug', bow: 'Bow' } },
+    moves: { idle: 'Flip the coin', smirk: 'Smirk', shrug: 'Shrug', bow: 'Bow', examine: 'Examine her patient', juggle: 'Juggle the jar', ferry: 'Row the ferry', cackle: 'Cackle', pronounce: 'Pronounce you dead' } },
 ];
 // who else each of them is, in the order it happens; the first entry is the character herself
 const FORMS = {
