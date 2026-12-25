@@ -1,1 +1,1 @@
-{"fps":24,"moves":{"idle":{"seconds":6.0,"faces":[[0,"faces/white_ox_0.webp"]]}},"face":"faces/white_ox_0.webp","triangles":206196}
+{"fps":24,"moves":{"toll":{"seconds":6.0,"faces":[[0,"faces/white_ox_0.webp"]]},"shelter":{"seconds":6.0,"faces":[[0,"faces/white_ox_0.webp"]]},"listen":{"seconds":6.0,"faces":[[0,"faces/white_ox_0.webp"]]},"idle":{"seconds":6.0,"faces":[[0,"faces/white_ox_0.webp"]]}},"face":"faces/white_ox_0.webp","triangles":206196}
