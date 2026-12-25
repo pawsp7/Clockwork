@@ -84,6 +84,10 @@ The character art for Alice, Mitzi, Victoria and Hestia comes from [`references/
 
 Press **?** in the Studio for every shortcut.
 
+## Figurines
+
+The cast also exist as 3D figurines, modelled and animated in Blender. The gallery shows them live in the browser, every animation included: <https://pawsp7.github.io/Clockwork/gallery/>, or <http://localhost:4173/gallery/> after `npm start`. Hestia's page goes all the way to the White Ox. The models and renders are described in [`art/README.md`](./art/README.md).
+
 ## Development
 
 **Debug mode.** Open the game with `?debug` in the URL, e.g. <https://pawsp7.github.io/Clockwork/?debug>. Then press **`** (backtick), or use the Esc menu or the title screen, to:
@@ -110,6 +114,7 @@ js/
   ui/       app shell, screens, sheets
 tests/      node:test suite + a headless driver that can play the whole game
 dev/        art preview pages (sprites, portraits, creatures, scenes)
+gallery/    the 3D figurine viewer (three.js is bundled in lib/)
 studio/     Clockwork Studio, the pixel-art editor
   js/core/  pure pixel code: raster tools, documents, undo, GIF, PSP, palettes (tested under Node)
   js/ui/    canvas, panels, dialogs, menus
