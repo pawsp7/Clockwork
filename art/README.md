@@ -8,7 +8,7 @@ Standalone pixel art of Clockwork's cast and world. None of it is used by the ga
 | `watch/` | *Through the Watch*: Alice falling through the pocket watch into Gehenna. 128×128 and 1024×1024 (8×) as PNG and `.psp`, plus a looping animated GIF. |
 | `src/` | The Python scripts that draw the portraits and the watch, and the PSP converter. |
 | `renders/` | The cast as 3D figurines, modelled and rendered in Blender: for each character a front view, a `_face` close-up, a `_back` view and a `_transparent` cut-out (1200×1600), plus `cast.png` with all five (2560×1200). Each `.blend` is that character's front-view scene, ready to open and render. Hestia's other forms are here too: `hestia_unveiled`, `hestia_ascendant`, `white_ox` and `white_ox_open`, with `forms.png` showing the whole change. |
-| `animations/` | Four looping animations of each figurine, in her own temper, as `.mp4` (540×720) and `.gif` (360×480), 12 frames a second. Each `.blend` holds the posable skeleton, the facial expressions and all the keys, at 24 frames a second. |
+| `animations/` | Four looping animations of each figurine and each of Hestia's other forms, and two of each of Alice's later looks, as `.mp4` (540×720) and `.gif` (360×480), 12 frames a second. Each `.blend` holds the posable skeleton, the facial expressions and all the keys, at 24 frames a second. |
 | `blender/` | The Python scripts that build and render those figurines. |
 
 ## Redrawing
