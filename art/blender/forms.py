@@ -178,7 +178,8 @@ def ascendant(tmp):
     great_horns(k, 1.0)
     ears(k, s=1.1)
     cross(k, surf(60, 74, .085), .17, gold, rot(z=52))
-    k.bone = 'hips'
+    k.bone = 'tail'
+    k.pivots['tail'] = ((0, .2, .95), 'hips')
     tail(k, h, [(0, .2, .95), (.25, .55, .75), (.55, .62, .85), (.80, .5, 1.05)], .035, hide, .30)
     k.bone = None
     loose_pages(k, tmp, [(-1.25, -.3, .75), (1.32, -.2, .62), (-1.05, .2, 2.95), (1.18, .1, 3.05)], .26)
@@ -203,9 +204,18 @@ def ox_weights(name, P):
     return {'head': head, 'spine': 1 - low - head, 'master': low}
 
 
+def pawing_weights(name, P):
+    """The same, with its raised right foot free."""
+    w = ox_weights(name, P)
+    paw = smooth(-.22, -.36, P[:, 0]) * smooth(-.72, -1.0, P[:, 1]) * smooth(1.30, 1.0, P[:, 2])
+    return {**{n: v * (1 - paw) for n, v in w.items()}, 'paw': paw}
+
+
 def white_ox(tmp, awake=False):
     k = Kit('white_ox_open' if awake else 'white_ox')
-    k.weigh, k.neck = ox_weights, (0, -.85, 2.0)
+    k.weigh, k.neck = pawing_weights if awake else ox_weights, (0, -.85, 2.0)
+    if awake:
+        k.pivots['paw'] = ((-.62, -.85, 1.18), 'master')
     hide, gold = mat('#f3eff0', .62, sss=.08, sheen=.5), mat(GOLD, .2, 1)
     black, dark, pink = mat('#17151c', .65, sheen=.35, bump=.12), mat('#2a242c', .3, coat=.5), mat('#ecc8c4', .5, sss=.2)
     # the body: overlapping masses, fused by a voxel remesh
@@ -264,7 +274,10 @@ def white_ox(tmp, awake=False):
     ears(k, (.47, C[1] + .10, C[2] + .17), 1.35)
     # collar and bell
     k.torus((0, -1.02, 1.74), .70, .06, mat('#7a5528', .5), rot(x=62), seg=64, name='collar')
+    k.bone = 'bell'
+    k.pivots['bell'] = ((0, -1.58, 1.40), 'spine')
     bell(k, (0, -1.60, 1.36), .30, gold)
+    k.bone = None
     # mane: Hestia's own hair, and her fringe
     h = Hair(k, '#e4e0ee', '#8f8aad', '#ffffff', '#cfcae2', 21)
     rnd = random.Random(4)
@@ -314,7 +327,10 @@ def white_ox(tmp, awake=False):
         k.sweep([np.array(v[i * n + j]) * [1.012, 1, 1.004] for j in range(0, S + 1, 2)], .026, gold, name='trim', n=90, ring=8)
     for s in (-1, 1):
         cross(k, (s * .955, .55, 1.28), .30, gold, rot(z=s * 90))
+    k.bone = 'tail'
+    k.pivots['tail'] = ((0, 1.62, 1.85), 'spine')
     tail(k, h, [(0, 1.62, 1.85), (.10, 1.95, 1.75), (.42, 2.05, 1.35), (.78, 1.95, 1.25)], .055, hide, .55)
+    k.bone = None
     wings(k, tmp, (.48, .20, 2.2), 2.75 if not awake else 2.95, lift=4 if not awake else 22, n=11, fold=.95)
     halo(k, (0, -1.22, 3.72), .66, tilt=-10, emit=5, col='#ffe7a6' if not awake else '#ff5a3c')
     loose_pages(k, tmp, [(-1.75, -1.0, .55), (1.85, -.9, .8), (-2.45, -.2, 3.95), (.55, .6, 4.45)], .34)

@@ -53,6 +53,12 @@ python3 art/blender/render.py mitzi --animate --step 2 --scale 0.45 --samples 16
 | Victoria | Sweeps the dark on both sides, then grounds her spear. | `wine`, eyes shut, off duty; `hair_toss`; `challenge` at spear point |
 | Hestia | Prays, serene, until the candle flares and for a moment her eyes turn red. | `bless`; `laugh`, quietly at first; `snuff`, and what the dark shows |
 | Charon | Flips a ferryman's coin, winks, and rattles her patient in its jar. | `smirk`; `shrug`; `bow` |
+| `alice_short` | Looks down at what she cut off, closes her fist on it, and is done looking. | `startle`: a sound behind her, and the watch goes up |
+| `alice_patch` | Turns until her good eye has you, and waits. | `stand`, between you and everyone behind her |
+| `hestia_unveiled` | The same prayer, without the mask. | `stare`; `flare`, as the flame climbs to meet her; `toss`, horns first |
+| `hestia_ascendant` | Lifts off the ground, arms open. | `unfold`; `sing`, with the loose pages circling; `land` on both hooves |
+| `white_ox` | Breathes. | `toll`, its own bell; `shelter`, under its wings; `listen` |
+| `white_ox_open` | Wakes. | `bellow`; `loom`; `paw` the ground, three times |
 
 For example, `render.py victoria --animate wine`.
 
@@ -90,4 +96,4 @@ Hair is matte. Its shine is painted into the locks, as a band around the crown.
 python3 art/blender/web.py alice gallery/models
 ```
 
-Every name `render.py` knows works, except `cast`, `forms` and Alice's later designs. To list a new animation on the page, add it to `CAST` in `gallery/gallery.js`. Its sounds go in `CUES` in `gallery/sound.js`, timed to the same seconds as its tracks.
+Every name `render.py` knows works, except `cast`, `forms` and `alice_change`. To list a new animation on the page, add it to `CAST` (or `FORMS`, for Alice's later looks and Hestia's other forms) in `gallery/gallery.js`. Its sounds go in `CUES` in `gallery/sound.js`, timed to the same seconds as its tracks.

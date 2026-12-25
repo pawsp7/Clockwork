@@ -18,14 +18,31 @@ const CAST = [
   { id: 'charon', name: 'Charon', tint: '#ffc878', wall: '#5c4a36', line: 'Runs the clinic. Says everyone here is dead. Nobody believes her.',
     moves: { idle: 'Flip the coin', smirk: 'Smirk', shrug: 'Shrug', bow: 'Bow' } },
 ];
-const FORMS = [
-  { id: 'hestia', label: 'Hestia' },
-  { id: 'hestia_unveiled', label: 'Unveiled', name: 'Unveiled', tint: '#ff9a88', wall: '#553440', line: 'The mask slips. Red eyes, ivory horns, and a bell where the cross used to hang.', moves: { idle: 'Pray' } },
-  { id: 'hestia_ascendant', label: 'Ascendant', name: 'Ascendant', tint: '#ffc4b0', wall: '#4a3656', line: 'The habit splits like a seed husk, and the first hymn-sheet wings come through.', moves: { idle: 'Rise' } },
-  { id: 'white_ox', label: 'White Ox', name: 'White Ox', tint: '#ffe0a0', wall: '#4c4a60', line: 'Its eyes stay shut. It does not need them for you.', moves: { idle: 'Breathe' }, big: true },
-  { id: 'white_ox_open', label: 'Eyes open', name: 'White Ox', tint: '#ff8a70', wall: '#5a262e', line: 'For the first time, the White Ox opens its eyes.', moves: { idle: 'Wake' }, big: true },
-];
-const BY = Object.fromEntries([...CAST, ...FORMS.slice(1)].map((c) => [c.id, c]));
+// who else each of them is, in the order it happens; the first entry is the character herself
+const FORMS = {
+  alice: [
+    { id: 'alice', label: 'Alice' },
+    { id: 'alice_short', label: 'Hair cut', name: 'Alice', tint: '#ffb08c', wall: '#6a4440', line: 'After the Caldera. She cut it off herself, and she has stopped jumping.',
+      moves: { idle: 'Look at what’s left', startle: 'Hear something' } },
+    { id: 'alice_patch', label: 'Eyepatch', name: 'Alice', tint: '#aeb8e8', wall: '#39364a', line: 'After the ruins. One eye, one button, and nothing left to wonder at.',
+      moves: { idle: 'Size you up', stand: 'Stand her ground' } },
+  ],
+  hestia: [
+    { id: 'hestia', label: 'Hestia' },
+    { id: 'hestia_unveiled', label: 'Unveiled', name: 'Unveiled', tint: '#ff9a88', wall: '#553440', line: 'The mask slips. Red eyes, ivory horns, and a bell where the cross used to hang.',
+      moves: { idle: 'Pray', stare: 'Stare', flare: 'Feed the flame', toss: 'Toss her horns' } },
+    { id: 'hestia_ascendant', label: 'Ascendant', name: 'Ascendant', tint: '#ffc4b0', wall: '#4a3656', line: 'The habit splits like a seed husk, and the first hymn-sheet wings come through.',
+      moves: { idle: 'Rise', unfold: 'Unfold', sing: 'Sing', land: 'Touch down' } },
+    { id: 'white_ox', label: 'White Ox', name: 'White Ox', tint: '#ffe0a0', wall: '#4c4a60', line: 'Its eyes stay shut. It does not need them for you.',
+      moves: { idle: 'Breathe', toll: 'Toll the bell', shelter: 'Shelter', listen: 'Listen' }, big: true },
+    { id: 'white_ox_open', label: 'Eyes open', name: 'White Ox', tint: '#ff8a70', wall: '#5a262e', line: 'For the first time, the White Ox opens its eyes.',
+      moves: { idle: 'Wake', bellow: 'Bellow', loom: 'Look closer', paw: 'Paw the ground' }, big: true },
+  ],
+};
+const OTHERS = Object.values(FORMS).flatMap((f) => f.slice(1));
+const BY = Object.fromEntries([...CAST, ...OTHERS].map((c) => [c.id, c]));
+/** The character a form belongs to. */
+const baseOf = (id) => Object.keys(FORMS).find((k) => FORMS[k].some((f) => f.id === id)) || id;
 const slug = (id, move) => (move === 'idle' ? id : `${id}-${move}`).replaceAll('_', '-');
 const ROUTES = Object.fromEntries(Object.values(BY).flatMap((c) => Object.keys(c.moves).map((m) => [slug(c.id, m), [c.id, m]])));
 
@@ -235,17 +252,17 @@ function frameView(instant) {
 function press(box, id) { for (const b of box.children) b.setAttribute(box.id === 'cast' ? 'aria-current' : 'aria-pressed', String(b.dataset.id === id)); }
 
 function paintUi() {
-  const c = BY[who], base = who.startsWith('hestia') || c.big ? 'hestia' : who;
+  const c = BY[who], base = baseOf(who);
   document.documentElement.style.setProperty('--tint', c.tint);
   $('name').textContent = c.name;
   $('line').textContent = c.line;
   press($('cast'), base);
-  $('forms').replaceChildren(...(base === 'hestia' ? FORMS.map((f) => { const b = el('button', { textContent: f.label, onclick: () => go(f.id, 'idle') }); b.dataset.id = f.id; return b; }) : []));
+  $('forms').replaceChildren(...(FORMS[base] ? FORMS[base].map((f) => { const b = el('button', { textContent: f.label, onclick: () => go(f.id, 'idle') }); b.dataset.id = f.id; return b; }) : []));
   press($('forms'), who);
   const list = Object.entries(c.moves);
   $('moves').replaceChildren(...(list.length > 1 ? list.map(([m, label]) => { const b = el('button', { textContent: label, onclick: () => go(who, m) }); b.dataset.id = m; return b; }) : []));
   press($('moves'), move);
-  document.title = `${c.name} – Clockwork figurines`;
+  document.title = `${c.name}${c.label && c.name === BY[base].name ? `, ${c.label.toLowerCase()}` : ''} – Clockwork figurines`;
   strip(base);
 }
 
@@ -295,8 +312,7 @@ let fetching = false;
 async function ahead() {
   if (fetching || navigator.connection?.saveData) return;
   fetching = true;
-  const base = who;
-  const order = base.startsWith('hestia') || BY[base].big ? [...FORMS.map((f) => f.id), ...CAST.map((c) => c.id)] : CAST.map((c) => c.id);
+  const order = [...(FORMS[baseOf(who)] || []), ...CAST].map((c) => c.id);
   for (const id of order) if (!cache.has(id)) await load(id).catch(() => {});
   fetching = false;
 }
@@ -341,7 +357,7 @@ addEventListener('keydown', (e) => {
   const step = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
   if (step && !e.target.closest?.('#strip')) {
     e.preventDefault();
-    const i = CAST.findIndex((x) => x.id === (c.big || who.startsWith('hestia') ? 'hestia' : who));
+    const i = CAST.findIndex((x) => x.id === baseOf(who));
     go(CAST[(i + step + CAST.length) % CAST.length].id, 'idle');
   }
 });
@@ -426,5 +442,5 @@ renderer.setAnimationLoop((now) => {
   renderer.render(scene, camera);
 });
 
-fetch('img/renders.json').then((r) => r.json()).then((j) => { shots = j; if (who) strip(who.startsWith('hestia') || BY[who].big ? 'hestia' : who); }).catch(() => {});
+fetch('img/renders.json').then((r) => r.json()).then((j) => { shots = j; if (who) strip(baseOf(who)); }).catch(() => {});
 go(...(ROUTES[location.hash.slice(1)] || ['alice', 'idle']), true);

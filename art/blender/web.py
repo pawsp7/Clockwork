@@ -19,7 +19,7 @@ import bpy
 import numpy as np
 from mathutils import Matrix, Vector
 from PIL import Image
-from cast import CAST, SKIN
+from cast import CAST, LATER, SKIN
 from face import deep_path
 from forms import FORMS
 import kit
@@ -28,7 +28,7 @@ from motion import FPS, MOVES, PROPS, animate, wineglass
 from rig import weights
 
 kit.GROOVES = .25
-ALL = {**CAST, **FORMS}
+ALL = {**CAST, **LATER, **FORMS}
 # parts that only appear in one animation: joint -> (move, joint it copies)
 GUEST = {'coin': ('idle', 'coin'), 'glass': ('wine', 'item.L')}
 UP = np.array([[1, 0, 0], [0, 0, 1], [0, -1, 0.]])        # Blender's Z up to glTF's Y up

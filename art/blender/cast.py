@@ -716,15 +716,22 @@ def charon(tmp):
     h = Hair(k, '#8a5630', '#4c2a14', '#b98350', '#a06c40', 33)
     h.cap()
     h.shell(70, 290, 19, 1.60, w=.17, flare=.05, blunt=.75)
-    for i in range(9):                                                  # side-swept fringe
+    # a lopsided fringe: parted high over her right brow, sweeping down until it nearly meets her left eye
+    P = -30
+    for i in range(9):
         u = i / 8
-        a, b = -18 + 10 * u, -52 + 112 * u
-        off = .014 + .016 * (i % 2)
-        h.lock([surf(a, 12, off), surf(a + (b - a) * .35, 36, off + .012), surf(a + (b - a) * .75, 58, off + .014), surf(b, 74 + 9 * u, off)], w=.13, blunt=.45, th=.04)
-    for s in (-1, 1):
-        h.shell(min(s * 61, s * 74), max(s * 61, s * 74), 3, 1.62, w=.095, flare=-.05, blunt=.5)
-    k.sweep([HC + rot(x=8) @ np.array([.855 * math.sin(a), -.855 * math.cos(a), .40]) for a in np.linspace(-math.pi, math.pi, 40)], .034, dark, th=.014, normal=outward, n=80, name='strap')
-    c, R = surf(-34, 60, .135), rot(z=-30, x=-24)
+        a, b, e = P + 12 * u, P + 9 + 82 * u ** .9, 64 + 29 * u ** .85 + 2.5 * (i % 2)
+        off = .016 + .018 * (i % 2)
+        h.lock([surf(a, 10, off), surf(a + (b - a) * (.22 + .22 * u), 32, off + .014), surf(a + (b - a) * (.62 + .12 * u), 32 + (e - 32) * .55, off + .018), surf(b, e, off)], w=.135, blunt=.4, th=.045)
+    for p in (24, 40, 54):                                              # filled in beneath, so no scalp shows behind the sweep
+        h.lock([surf(p * .6, 10, -.01), surf(p * .85, 32, .0), surf(p, 58, .0), surf(p + 6, 82, -.01)], w=.14, blunt=.5, th=.04, shade=-.35)
+    for i in range(3):                                                  # and the short side, brushed back the other way
+        b, off = P - 9 - 12 * i, .014 + .016 * (i % 2)
+        h.lock([surf(P - 2 * i, 10, off), surf(P - 4 - 5 * i, 34, off + .012), surf(b + 3, 54 + 4 * i, off + .012), surf(b, 68 + 9 * i, off)], w=.11, blunt=.35, th=.04)
+    h.shell(-74, -61, 3, 1.66, w=.095, flare=-.05, blunt=.5)
+    h.shell(58, 74, 4, 1.50, w=.105, flare=-.03, blunt=.45)
+    k.sweep([HC + rot(x=8, y=-7) @ np.array([.815 * math.sin(a), -.815 * math.cos(a), .555]) for a in np.linspace(-math.pi, math.pi, 40)], .034, dark, th=.014, normal=outward, n=80, name='strap')
+    c, R = surf(-36, 54, .175), rot(z=-30, x=-30)
     k.disc(c, .20, .035, steel, R, name='mirror', bevel=.012)
     k.torus(c + R @ np.array([0, -.02, 0]), .19, .016, mat('#8b8f98', .25, 1), R)
     k.disc(c + R @ np.array([0, -.022, 0]), .035, .02, mat('#22202a', .4), R, name='hole', bevel=.004)

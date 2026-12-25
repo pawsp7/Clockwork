@@ -408,28 +408,250 @@ def ox_idle(awake):
     return f
 
 
-def alice_later(patch):
-    """The same girl, further down: no more marvelling. Chin up after the fire; after the ruins, very still."""
-    def f():
-        c = FACES['alice_patch' if patch else 'alice_short']
-        head, spine = ((7, 8, -5), (3, 7, -2)) if patch else ((-4, -9, 5), (-2, -7, 2))
-        return dict(T=4.8, faces={'blink': {**c, 'shut': (-1,) if patch else BOTH}}, face=[(0, None), (3.0, 'blink'), (3.12, None)],
-                    tracks={'head.rot': [(0, head)], 'spine.rot': [(0, spine)]})
+def spread(up=0, back=0):
+    """Both wings at once: raised by `up` degrees, and swung back (or, below zero, folded forward around her)."""
+    return {'wing.L.rot': (0, back, -up), 'wing.R.rot': (0, -back, up)}
+
+
+def key1(keys):
+    """A single number that eases between its keys."""
+    return lambda t, T: float(ease(keys, t, T)[0])
+
+
+def unveiled_stare():
+    """Tilts her head a little too far, and does not blink."""
+    f = OX_FACE
+    dark = [(.7, 0), (1.5, .8), (3.3, .8), (3.9, 0)]
+    return dict(T=5, grip=('R',), dim=dark, faces={'blink': {**f, 'shut': BOTH}, 'wide': {**f, 'lid': .04, 'eh': .19, 'brow': (-.03, .02)}, 'grin': {**f, 'lid': .10, 'mouth': 'open'}},
+        face=[(0, None), (.55, 'blink'), (.72, 'wide'), (2.5, 'grin'), (3.6, 'blink'), (3.8, None)],
+        tracks={'head.rot': [(0, (0, 0, 0)), (.6, (6, 0, -3)), (1.7, (3, 4, 21)), (2.45, (3, 4, 22)), (2.6, (5, 4, 27)), (3.4, (5, 4, 26)), (4.0, (0, 0, -2)), (4.6, (0, 0, 0))],
+                'spine.rot': [(0, (0, 0, 0)), (1.7, (7, 2, 0)), (3.4, (10, 2, 0)), (4.2, (0, 0, 0))],
+                'hips.loc': [(0, (0, 0, 0)), (1.7, (-.07, 0, 0)), (3.4, (-.08, 0, 0)), (4.3, (0, 0, 0))],
+                'hand.L.loc': [(0, (0, 0, 0)), (1.6, (.14, -.04, -.10)), (3.4, (.14, -.04, -.10)), (4.3, (0, 0, 0))]},
+        extra=lambda t, T: flicker(t, T, 1 - .45 * float(ease(dark, t, T)[0])))
+
+
+def unveiled_flare():
+    """Lifts the candle, and the flame climbs to meet her."""
+    f = OX_FACE
+    up = [(.9, 0), (1.7, 1), (2.0, .82), (2.3, 1), (3.0, 1), (3.6, 0)]
+    dark = [(.9, 0), (1.6, .7), (3.0, .7), (3.7, 0)]
+    return dict(T=5, grip=('R',), stretch=.15, dim=dark, faces={'blink': {**f, 'shut': BOTH}, 'look': {**f, 'mouth': 'smirk', 'lid': .32}, 'joy': {**f, 'mouth': 'open', 'lid': .06}},
+        face=[(0, None), (.4, 'blink'), (.55, 'look'), (1.6, 'joy'), (3.1, 'look'), (3.9, 'blink'), (4.05, None)],
+        tracks={'head.rot': [(0, (0, 0, 0)), (.8, (10, 14, 4)), (1.7, (-5, 15, 8)), (3.0, (-7, 13, 9)), (3.7, (5, 10, 3)), (4.5, (0, 0, 0))],
+                'spine.rot': [(0, (0, 0, 0)), (.8, (3, 4, 0)), (1.7, (-4, 5, 2)), (3.0, (-4, 5, 2)), (4.3, (0, 0, 0))],
+                'hips.loc': [(.5, (0, 0, 0)), (.9, (0, 0, -.03)), (1.7, (0, 0, .03)), (3.0, (0, 0, .03)), (4.2, (0, 0, 0))],
+                'hand.L.loc': [(0, (0, 0, 0)), (.8, (.05, -.04, -.08)), (1.7, (.24, -.06, .24)), (3.0, (.24, -.06, .25)), (4.3, (0, 0, 0))]},
+        extra=lambda t, T: flicker(t, T, 1 + .85 * float(ease(up, t, T)[0])))
+
+
+def unveiled_toss():
+    """Lowers her horns the way an ox does, hooks them up, and remembers her manners."""
+    f = OX_FACE
+    return dict(T=4.5, grip=('R',), faces={'blink': {**f, 'shut': BOTH}, 'low': {**f, 'lid': .36, 'mouth': 'firm', 'brow': (-.07, .02)}, 'demure': {**f, 'shut': BOTH, 'happy': 1}},
+        face=[(0, None), (.45, 'low'), (2.05, 'blink'), (2.2, None), (2.85, 'demure'), (3.8, None)],
+        tracks={'head.rot': [(0, (0, 0, 0)), (.9, (20, -8, -8)), (1.35, (22, -8, -9)), (1.6, (-14, 8, 14)), (1.95, (-9, 6, 10)), (2.2, (3, -4, -4)), (2.8, (5, -4, -7)), (3.6, (5, -4, -7)), (4.2, (0, 0, 0))],
+                'spine.rot': [(0, (0, 0, 0)), (.9, (12, -4, -2)), (1.35, (14, -4, -3)), (1.62, (-6, 4, 4)), (2.3, (2, 0, 0)), (3.6, (3, 0, 0)), (4.2, (0, 0, 0))],
+                'hips.loc': [(0, (0, 0, 0)), (1.2, (0, 0, -.05)), (1.6, (0, 0, .035)), (2.1, (0, 0, -.02)), (2.6, (0, 0, 0))],
+                'hand.L.loc': [(0, (0, 0, 0)), (1.2, (.10, .06, -.06)), (1.65, (.24, -.02, .12)), (2.4, (0, 0, 0)), (2.9, (-.12, -.02, .02)), (3.6, (-.12, -.02, .02)), (4.3, (0, 0, 0))]},
+        extra=lambda t, T: flicker(t, T, 1 - .4 * float(ease([(1.4, 0), (1.65, 1), (2.3, 0)], t, T)[0])))
+
+
+ASC = {**OX_FACE, 'lid': .16, 'mouth': 'open', 'brow': (-.06, .035)}
+
+
+def ascendant_unfold():
+    """Folds the wings around herself, and bursts them open."""
+    fold = key1([(.3, 0), (1.3, 1), (2.1, 1), (2.42, -.35), (3.0, -.2), (3.3, -.3), (4.6, 0)])
+    burst = key1([(2.05, 0), (2.32, .75), (2.62, -.85), (3.0, .15), (3.4, -.55), (4.6, 0)])      # up, and down hard: that is what lifts her
+    return dict(T=5, stretch=.15, faces={'blink': {**ASC, 'shut': BOTH}, 'hush': {**ASC, 'shut': BOTH, 'mouth': 'smile'}, 'joy': {**ASC, 'lid': .02, 'eh': .188}},
+        face=[(0, None), (.7, 'hush'), (2.2, 'joy'), (3.4, 'blink'), (3.55, None)],
+        tracks={'head.rot': [(0, (0, 0, 0)), (1.3, (14, 0, 0)), (2.1, (16, 0, 0)), (2.45, (-10, 0, 0)), (3.2, (-8, 0, 3)), (4.5, (0, 0, 0))],
+                'spine.rot': [(0, (0, 0, 0)), (1.3, (7, 0, 0)), (2.1, (8, 0, 0)), (2.45, (-7, 0, 0)), (3.3, (-5, 0, 0)), (4.5, (0, 0, 0))],
+                'master.loc': [(0, (0, 0, .04)), (2.1, (0, 0, .02)), (2.55, (0, 0, .26)), (3.3, (0, 0, .20)), (4.6, (0, 0, .04))],
+                'hand.R.loc': [(0, (0, 0, 0)), (1.3, (.44, -.16, -.24)), (2.1, (.44, -.16, -.22)), (2.45, (-.10, .10, .16)), (3.3, (-.08, .08, .12)), (4.5, (0, 0, 0))],
+                'hand.L.loc': [(0, (0, 0, 0)), (1.3, (-.44, -.16, -.24)), (2.1, (-.44, -.16, -.22)), (2.45, (.10, .10, .16)), (3.3, (.08, .08, .12)), (4.5, (0, 0, 0))]},
+        extra=lambda t, T: {**spread(-14 * max(0, fold(t, T)) + 24 * burst(t, T) + 4 * wave(t, T, 2), -46 * fold(t, T)), **drift_pages(t, T),
+                            'halo.rot': (3 * wave(t, T, 1), 30 * float(ease([(1.9, 0), (3.6, 3), (T + 1.89, 3)], max(t, 1.9), T + 9)[0]), 0),
+                            'tail.rot': (0, 10 * wave(t, T, 1), 8 * wave(t, T, 2))})
+
+
+def ascendant_sing():
+    """A hymn, with her eyes shut; the loose pages listen."""
+    sway = lambda t, T: wave(t, T, 1)
+    return dict(T=6, stretch=.15, faces={'soft': {**ASC, 'shut': BOTH, 'mouth': 'o'}, 'full': {**ASC, 'shut': BOTH, 'mouth': 'open', 'brow': (.0, .03)}, 'high': {**ASC, 'shut': BOTH, 'mouth': 'yawn', 'brow': (.03, .03)}, 'smile': {**ASC, 'mouth': 'smile'}},
+        face=[(0, 'soft'), (.7, 'full'), (1.5, 'soft'), (2.1, 'full'), (2.9, 'high'), (4.2, 'soft'), (4.7, 'smile'), (5.6, 'soft')],
+        tracks={'head.rot': [(0, (4, -6, -8)), (1.5, (0, 6, 8)), (2.6, (4, -3, -4)), (3.2, (-13, 0, 0)), (4.1, (-13, 0, 2)), (5.0, (3, 0, 0))],
+                'spine.rot': [(0, (2, -3, -4)), (1.5, (0, 3, 4)), (3.2, (-6, 0, 0)), (4.1, (-6, 0, 0)), (5.2, (2, 0, 0))],
+                'master.loc': [(0, (0, 0, .05)), (2.6, (0, 0, .06)), (3.4, (0, 0, .18)), (4.2, (0, 0, .17)), (5.6, (0, 0, .05))],
+                'hand.R.loc': [(0, (.34, -.20, -.14)), (1.5, (.28, -.20, -.08)), (2.6, (.34, -.20, -.12)), (3.3, (-.08, .02, .20)), (4.2, (-.08, .02, .20)), (5.3, (.34, -.20, -.14))],
+                'hand.L.loc': [(0, (-.34, -.20, -.14)), (1.5, (-.28, -.20, -.08)), (2.6, (-.34, -.20, -.12)), (3.3, (.08, .02, .20)), (4.2, (.08, .02, .20)), (5.3, (-.34, -.20, -.14))]},
+        extra=lambda t, T: {**spread(6 * wave(t, T, 2) + 9 * float(ease([(2.6, 0), (3.4, 1), (4.2, 1), (5.2, 0)], t, T)[0])),
+                            **{f'page.{i}.{c}': v for i in range(4) for c, v in (('loc', (.16 * wave(t, T, 1, .25 * i), .10 * wave(t, T, 1, .25 * i + .25), .16 * wave(t, T, 2, .25 * i))), ('rot', (0, 360 * t / T, 12 * wave(t, T, 1, .2 * i))))},
+                            'halo.rot': (4 * sway(t, T), 60 * t / T, 4 * wave(t, T, 1, .25)), 'tail.rot': (0, 12 * wave(t, T, 1), 0)})
+
+
+def ascendant_land():
+    """Comes down on both hooves, and looks up to see who noticed."""
+    beat = key1([(.4, 0), (.8, 1), (1.06, -.8), (1.5, 0), (2.9, 0), (3.2, 1), (3.5, -.6), (3.9, .6), (4.3, 0)])
+    return dict(T=4.8, stretch=.15, faces={'blink': {**ASC, 'shut': BOTH}, 'low': {**ASC, 'lid': .36, 'mouth': 'smirk'}, 'peer': {**ASC, 'lid': .22, 'mouth': 'smirk', 'browup': {1: .035}}, 'laugh': {**ASC, 'shut': BOTH, 'happy': 1}},
+        face=[(0, None), (.9, 'blink'), (1.15, 'low'), (1.75, 'peer'), (2.8, 'laugh'), (4.0, None)],
+        tracks={'master.loc': [(0, (0, 0, .10)), (.75, (0, 0, .34)), (1.05, (0, 0, 0)), (3.05, (0, 0, 0)), (3.6, (0, 0, .16)), (4.4, (0, 0, .10))],
+                'hips.loc': [(.9, (0, 0, 0)), (1.12, (0, 0, -.13)), (1.7, (0, 0, -.10)), (2.2, (0, 0, -.02)), (2.8, (0, 0, -.02)), (3.02, (0, 0, -.09)), (3.35, (0, 0, .02)), (3.8, (0, 0, 0))],
+                'head.rot': [(0, (0, 0, 0)), (.75, (-9, 0, 0)), (1.14, (19, 0, 0)), (1.65, (15, 0, 0)), (2.2, (4, -6, -13)), (2.8, (4, -6, -13)), (3.3, (-7, 3, 5)), (4.3, (0, 0, 0))],
+                'spine.rot': [(0, (0, 0, 0)), (.75, (-5, 0, 0)), (1.14, (15, 0, 0)), (1.65, (12, 0, 0)), (2.2, (3, -3, -2)), (2.8, (3, -3, -2)), (3.4, (-4, 0, 0)), (4.3, (0, 0, 0))],
+                'hand.R.loc': [(0, (0, 0, 0)), (.75, (-.06, .04, .14)), (1.14, (-.02, .20, -.34)), (1.65, (-.02, .18, -.32)), (2.3, (.16, .02, -.42)), (2.9, (.16, .02, -.42)), (3.5, (-.04, .04, .10)), (4.3, (0, 0, 0))],
+                'hand.L.loc': [(0, (0, 0, 0)), (.75, (.06, .04, .14)), (1.14, (.02, .20, -.34)), (1.65, (.02, .18, -.32)), (2.3, (-.16, .02, -.42)), (2.9, (-.16, .02, -.42)), (3.5, (.04, .04, .10)), (4.3, (0, 0, 0))]},
+        extra=lambda t, T: {**spread(17 * beat(t, T), 0), **drift_pages(t, T), 'halo.rot': (4 * wave(t, T, 1), 30 * t / T, 0), 'tail.rot': (0, 9 * wave(t, T, 2), -10 * beat(t, T))})
+
+
+OX = dict(FACES['hestia'], ex=.285, ez=.02, mouth='none', blusha=0, browcol='#c9c2d6', bz=.27, brow=(-.07, .035))
+
+
+def ox_extra(up=lambda t, T: 0, back=lambda t, T: 0, bell=lambda t, T: 0, spin=30, tail=2, more=None):
+    """Wings, bell, tail, halo and pages of the ox."""
+    def f(t, T):
+        return {**spread(up(t, T), back(t, T)), **drift_pages(t, T), 'halo.loc': (0, 0, .03 * wave(t, T, 1)), 'halo.rot': (0, spin * t / T, 0),
+                'bell.rot': (.3 * bell(t, T), 0, bell(t, T)), 'tail.rot': (0, 16 * wave(t, T, tail), 6 * wave(t, T, tail, .25)), **(more(t, T) if more else {})}
     return f
 
 
+def ring(at, deg, hz=1.2, fade=.8):
+    """A bell struck at each time in `at`, swinging and dying away."""
+    return lambda t, T: sum(deg * math.sin(2 * math.pi * hz * (t - a)) * math.exp(-(t - a) / fade) * min(1, max(0, (T - t) / .5)) for a in at if t >= a)
+
+
+def ox_toll():
+    """Rings its own bell, three times."""
+    at = (.75, 2.05, 3.35)
+    nod = [k for a in at for k in ((a - .45, (-6, 0, 0)), (a, (13, 0, 3 if a == at[1] else -3)))]
+    return dict(T=6, faces={}, face=[(0, None)],
+        tracks={'head.rot': [(0, (0, 0, 0)), *nod, (4.2, (-3, 0, 0)), (5.4, (0, 0, 0))],
+                'spine.rot': [(0, (0, 0, 0)), *[(t, (.22 * a, 0, .4 * c)) for t, (a, b, c) in nod], (4.2, (0, 0, 0))]},
+        extra=ox_extra(up=lambda t, T: 5 * wave(t, T, 1), bell=ring(at, 24)))
+
+
+def ox_shelter():
+    """Brings the wings down around whoever is standing there."""
+    fold = key1([(.5, 0), (2.0, 1), (3.7, 1), (5.2, 0)])
+    return dict(T=6, faces={}, face=[(0, None)],
+        tracks={'head.rot': [(.3, (0, 0, 0)), (1.9, (15, 0, -4)), (2.8, (17, 0, 2)), (3.7, (15, 0, 4)), (5.2, (0, 0, 0))],
+                'spine.rot': [(.3, (0, 0, 0)), (2.0, (3, 0, 0)), (3.7, (3, 0, 0)), (5.2, (0, 0, 0))]},
+        extra=ox_extra(up=lambda t, T: 3 * wave(t, T, 1) - 13 * fold(t, T), back=lambda t, T: -64 * fold(t, T), bell=ring((1.9,), 7), tail=1))
+
+
+def ox_listen():
+    """Hears you on one side, then the other. It does not need to look."""
+    return dict(T=6, faces={}, face=[(0, None)],
+        tracks={'head.rot': [(.2, (0, 0, 0)), (.7, (-7, 20, 9)), (2.0, (-6, 23, 12)), (2.7, (-7, -18, -10)), (4.0, (-6, -21, -13)), (4.7, (6, 0, 0)), (5.5, (0, 0, 0))],
+                'spine.rot': [(.2, (0, 0, 0)), (.8, (-1, 3, 1)), (2.0, (-1, 3, 1)), (2.8, (-1, -3, -1)), (4.0, (-1, -3, -1)), (5.2, (0, 0, 0))]},
+        extra=ox_extra(up=key1([(.2, 0), (.7, 10), (2.1, 8), (2.7, 12), (4.0, 9), (5.2, 0)]), bell=ring((.6, 2.5, 4.5), 9), tail=1))
+
+
+def ox_bellow():
+    """Gathers itself, and lets Gehenna hear."""
+    dark = [(1.0, 0), (1.5, .55), (3.2, .55), (4.2, 0)]
+    out = key1([(.2, 0), (1.15, -.6), (1.55, 1), (3.2, .9), (4.4, 0)])
+    roar = key1([(1.4, 0), (1.6, 1), (3.0, 1), (3.5, 0)])
+    return dict(T=6, dim=dark, faces={'blink': {**OX, 'iris': OX_FACE['iris'], 'shut': BOTH, 'mouth': 'none'}, 'wide': {**OX, 'iris': OX_FACE['iris'], 'lid': .02, 'eh': .2, 'tilt': .04}},
+        face=[(0, None), (.9, 'blink'), (1.35, 'wide'), (3.4, 'blink'), (3.55, None)],
+        tracks={'head.rot': [(0, (0, 0, 0)), (1.15, (20, 0, 0)), (1.55, (-19, 0, 0)), (3.1, (-17, 0, 0)), (3.7, (9, 0, 0)), (4.8, (0, 0, 0))],
+                'spine.rot': [(0, (0, 0, 0)), (1.15, (4, 0, 0)), (1.55, (-6, 0, 0)), (3.1, (-5, 0, 0)), (3.7, (3, 0, 0)), (4.8, (0, 0, 0))],
+                'hips.loc': [(0, (0, 0, 0)), (1.15, (0, .06, -.08)), (1.55, (0, -.04, .06)), (3.1, (0, -.04, .05)), (3.7, (0, 0, -.03)), (4.6, (0, 0, 0))]},
+        extra=ox_extra(up=lambda t, T: 20 * out(t, T) + 2.2 * roar(t, T) * math.sin(2 * math.pi * 7 * t), back=lambda t, T: 10 * max(0, out(t, T)), bell=ring((1.5, 3.6), 18, 1.6), spin=120, tail=3,
+                       more=lambda t, T: {'paw.rot': (-14 * out(t, T), 0, 0)}))
+
+
+def ox_loom():
+    """Brings its face down to yours."""
+    dark = [(.4, 0), (1.8, .8), (3.9, .8), (4.8, 0)]
+    return dict(T=6, dim=dark, faces={'blink': {**OX, 'iris': OX_FACE['iris'], 'shut': BOTH}, 'slit': {**OX, 'iris': OX_FACE['iris'], 'lid': .38, 'tilt': .05, 'brow': (-.10, .03)}},
+        face=[(0, None), (1.2, 'blink'), (1.4, 'slit'), (2.9, 'blink'), (3.15, 'slit'), (4.5, 'blink'), (4.7, None)],
+        tracks={'head.rot': [(0, (0, 0, 0)), (1.8, (10, 0, 7)), (2.9, (11, 0, 8)), (3.9, (10, 0, -8)), (5.2, (0, 0, 0))],
+                'spine.rot': [(0, (0, 0, 0)), (1.8, (6, 0, 0)), (3.9, (7, 0, 0)), (5.2, (0, 0, 0))],
+                'hips.loc': [(0, (0, 0, 0)), (1.8, (0, -.20, -.08)), (3.9, (0, -.22, -.09)), (5.2, (0, 0, 0))]},
+        extra=ox_extra(up=key1([(.3, 0), (1.8, 13), (3.9, 15), (5.2, 0)]), back=key1([(.3, 0), (1.8, -16), (3.9, -18), (5.2, 0)]), bell=ring((1.6, 3.4), 6, .9), tail=1))
+
+
+def ox_paw():
+    """Scrapes the ground three times. You have until the third."""
+    at = (.6, 1.4, 2.2)
+    scrape = key1([k for a in at for k in ((a - .3, -20), (a, -26), (a + .28, 27))] + [(3.0, 0)])
+    return dict(T=5, faces={'blink': {**OX, 'iris': OX_FACE['iris'], 'shut': BOTH}, 'fix': {**OX, 'iris': OX_FACE['iris'], 'lid': .30, 'tilt': .05, 'brow': (-.10, .03)}},
+        face=[(0, None), (.2, 'fix'), (3.9, 'blink'), (4.05, None)],
+        tracks={'head.rot': [(0, (4, 0, 0)), *[k for i, a in enumerate(at) for k in ((a, (12 + 2 * i, 0, -3)), (a + .28, (16 + 2 * i, 0, 3)))], (2.95, (22, 0, 0)), (3.2, (-15, 0, 5)), (3.6, (-8, 0, 3)), (4.6, (4, 0, 0))],
+                'spine.rot': [(0, (0, 0, 0)), (.6, (3, 0, 0)), (2.9, (6, 0, 0)), (3.2, (-3, 0, 0)), (4.4, (0, 0, 0))],
+                'hips.loc': [(0, (0, 0, 0)), *[k for a in at for k in ((a, (0, .04, -.03)), (a + .28, (0, -.04, -.06)))], (2.95, (0, .10, -.09)), (3.2, (0, -.16, .03)), (3.6, (0, -.10, 0)), (4.6, (0, 0, 0))]},
+        extra=ox_extra(up=key1([(0, 0), (.6, 6), (2.9, -6), (3.2, 22), (3.7, 14), (4.7, 0)]), bell=ring((.9, 1.7, 2.5, 3.2), 13, 1.6, .5), tail=3, more=lambda t, T: {'paw.rot': (scrape(t, T), 0, 0)}))
+
+
+# Alice further on. Each starts from how she holds herself now, which is also how her stills are posed.
+SHORT, PATCH = ((-4, -9, 5), (-2, -7, 2)), ((7, 8, -5), (3, 7, -2))
+
+
+def alice_short_idle():
+    """Looks down at what she cut off, closes her fist on it, and is done looking."""
+    f, (head, spine) = FACES['alice_short'], SHORT
+    return dict(T=5, faces={'blink': {**f, 'shut': BOTH}, 'down': {**f, 'lid': .36, 'brow': (.0, .02)}, 'hard': {**f, 'lid': .24, 'brow': (-.055, .015)}},
+        face=[(0, None), (.55, 'blink'), (.7, 'down'), (2.45, 'blink'), (2.65, 'hard'), (4.0, 'blink'), (4.12, None)],
+        tracks={'head.rot': [(0, head), (.4, head), (1.2, (18, 21, 5)), (2.35, (20, 22, 7)), (2.85, (-7, -7, 2)), (3.7, (-7, -8, 3)), (4.6, head)],
+                'spine.rot': [(0, spine), (.4, spine), (1.2, (4, 4, 0)), (2.35, (5, 4, 0)), (2.85, (-4, -5, 1)), (3.8, spine)],
+                'hips.loc': [(2.3, (0, 0, 0)), (2.55, (0, 0, -.025)), (2.9, (0, 0, .015)), (3.6, (0, 0, 0))],
+                'hand.L.loc': [(.4, (0, 0, 0)), (1.2, (.02, -.03, .12)), (2.3, (.02, -.03, .13)), (2.6, (.04, .02, .06)), (3.0, (.05, .02, .02)), (4.4, (0, 0, 0))],
+                'item.L.rot': [(1.1, (0, 0, 0)), (1.5, (0, 0, 7)), (2.0, (0, 0, -5)), (2.62, (0, 0, 15)), (3.0, (0, 0, -9)), (3.4, (0, 0, 5)), (3.9, (0, 0, 0))],
+                'item.R.rot': [(2.5, (0, 0, 0)), (2.8, (0, 0, 10)), (3.1, (0, 0, -7)), (3.5, (0, 0, 3)), (3.9, (0, 0, 0))]})
+
+
+def alice_short_startle():
+    """A sound behind her. She used to jump; now the watch goes up."""
+    f, (head, spine) = FACES['alice_short'], SHORT
+    return dict(T=4.5, stretch=.15, faces={'blink': {**f, 'shut': BOTH}, 'alert': {**f, 'lid': .0, 'eh': .186, 'brow': (-.02, .02)}, 'fix': {**f, 'lid': .30, 'brow': (-.06, .02)}, 'out': {**f, 'shut': BOTH, 'mouth': 'o'}},
+        face=[(0, None), (.42, 'alert'), (1.1, 'fix'), (2.75, 'out'), (3.45, None)],
+        tracks={'head.rot': [(0, head), (.4, head), (.62, (-2, -34, -2)), (1.2, (4, -36, -3)), (2.1, (4, -25, -2)), (2.6, (3, -27, -2)), (3.2, (7, -10, 3)), (4.1, head)],
+                'spine.rot': [(0, spine), (.4, spine), (.64, (4, -18, -2)), (2.6, (5, -17, -2)), (3.2, (2, -8, 1)), (4.0, spine)],
+                'hips.loc': [(.38, (0, 0, 0)), (.62, (0, .02, -.055)), (2.6, (0, .02, -.05)), (3.0, (0, 0, .012)), (3.6, (0, 0, 0))],
+                'hand.R.loc': [(.38, (0, 0, 0)), (.66, (-.06, -.13, .20)), (2.6, (-.05, -.12, .18)), (3.5, (0, 0, 0))],
+                'hand.L.loc': [(.38, (0, 0, 0)), (.66, (-.08, .06, .06)), (2.6, (-.08, .06, .05)), (3.5, (0, 0, 0))],
+                'item.R.rot': [(.5, (0, 0, 0)), (.75, (0, 0, -15)), (1.05, (0, 0, 9)), (1.35, (0, 0, -4)), (1.7, (0, 0, 0))],
+                'item.L.rot': [(.5, (0, 0, 0)), (.75, (0, 0, 14)), (1.05, (0, 0, -8)), (1.4, (0, 0, 0))]})
+
+
+def alice_patch_idle():
+    """Turns until her good eye has you, and waits."""
+    f, (head, spine) = FACES['alice_patch'], PATCH
+    return dict(T=6, stretch=.15, faces={'blink': {**f, 'shut': (-1,)}, 'fix': {**f, 'lid': .40, 'brow': (-.065, .02)}},
+        face=[(0, None), (1.0, 'blink'), (1.14, 'fix'), (3.9, 'blink'), (4.15, None)],
+        tracks={'head.rot': [(0, head), (.6, head), (1.6, (6, 21, -3)), (3.6, (7, 22, -4)), (5.2, head)],
+                'spine.rot': [(0, spine), (1.7, (4, 11, -2)), (3.6, (4, 11, -2)), (5.2, spine)],
+                'hand.R.loc': [(.8, (0, 0, 0)), (2.0, (.02, -.09, .07)), (3.6, (.02, -.09, .07)), (5.0, (0, 0, 0))],
+                'item.R.rot': [(0, (0, 0, 2)), (1.5, (0, 0, -3)), (3.0, (0, 0, 3)), (4.5, (0, 0, -2))]})
+
+
+def alice_patch_stand():
+    """Plants her feet and puts the watch between you and everyone behind her."""
+    f, (head, spine) = FACES['alice_patch'], PATCH
+    return dict(T=4.8, stretch=.2, faces={'blink': {**f, 'shut': (-1,)}, 'fierce': {**f, 'lid': .20, 'brow': (-.075, .015), 'mouth': 'open'}, 'fix': {**f, 'lid': .32, 'brow': (-.07, .02)}},
+        face=[(0, None), (.6, 'blink'), (.95, 'fierce'), (1.5, 'fix'), (3.5, 'blink'), (3.7, None)],
+        tracks={'head.rot': [(0, head), (.7, (12, 0, -4)), (1.0, (3, 14, 2)), (3.0, (4, 15, 2)), (4.0, head)],
+                'spine.rot': [(0, spine), (.7, (-3, -14, 2)), (1.0, (8, 19, -3)), (3.0, (7, 18, -3)), (4.0, spine)],
+                'hips.loc': [(.2, (0, 0, 0)), (.7, (0, .05, -.03)), (1.0, (0, -.07, -.06)), (3.0, (0, -.06, -.055)), (4.0, (0, 0, 0))],
+                'hand.R.loc': [(.2, (0, 0, 0)), (.7, (-.12, .20, -.08)), (1.0, (.06, -.24, .18)), (1.2, (.05, -.20, .16)), (3.0, (.05, -.20, .15)), (4.1, (0, 0, 0))],
+                'hand.L.loc': [(.2, (0, 0, 0)), (.7, (.02, -.08, .08)), (1.0, (.14, .16, .12)), (3.0, (.14, .15, .10)), (4.1, (0, 0, 0))],
+                'item.R.rot': [(.8, (0, 0, 0)), (1.05, (-24, 0, 0)), (1.35, (13, 0, 0)), (1.7, (-6, 0, 0)), (2.1, (0, 0, 0))]})
+
+
 MOVES = {
-    'alice_short': dict(idle=alice_later(False)),
-    'alice_patch': dict(idle=alice_later(True)),
+    'alice_short': dict(idle=alice_short_idle, startle=alice_short_startle),
+    'alice_patch': dict(idle=alice_patch_idle, stand=alice_patch_stand),
     'alice': dict(idle=alice, wave=alice_wave, twirl=alice_twirl, ponder=alice_ponder),
     'mitzi': dict(idle=mitzi, wink=mitzi_wink, giggle=mitzi_giggle, lift=mitzi_lift),
     'victoria': dict(idle=victoria, wine=victoria_wine, hair_toss=victoria_hair_toss, challenge=victoria_challenge),
     'hestia': dict(idle=hestia, bless=hestia_bless, laugh=hestia_laugh, snuff=hestia_snuff),
     'charon': dict(idle=charon, smirk=charon_smirk, shrug=charon_shrug, bow=charon_bow),
-    'hestia_unveiled': dict(idle=hestia_unveiled),
-    'hestia_ascendant': dict(idle=hestia_ascendant),
-    'white_ox': dict(idle=ox_idle(False)),
-    'white_ox_open': dict(idle=ox_idle(True)),
+    'hestia_unveiled': dict(idle=hestia_unveiled, stare=unveiled_stare, flare=unveiled_flare, toss=unveiled_toss),
+    'hestia_ascendant': dict(idle=hestia_ascendant, unfold=ascendant_unfold, sing=ascendant_sing, land=ascendant_land),
+    'white_ox': dict(idle=ox_idle(False), toll=ox_toll, shelter=ox_shelter, listen=ox_listen),
+    'white_ox_open': dict(idle=ox_idle(True), bellow=ox_bellow, loom=ox_loom, paw=ox_paw),
 }
 PROPS = {'mitzi': (-.70, -.42), 'victoria': (-.93, -.40), 'hestia': (-.93, -.40), 'hestia_unveiled': (-.93, -.40)}
 
