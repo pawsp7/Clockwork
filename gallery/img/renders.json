@@ -1,0 +1,198 @@
+{
+ "alice": [
+  {
+   "file": "alice.webp",
+   "label": "Front",
+   "w": 825,
+   "h": 1100
+  },
+  {
+   "file": "alice_face.webp",
+   "label": "Close-up",
+   "w": 825,
+   "h": 1100
+  },
+  {
+   "file": "alice_back.webp",
+   "label": "Back",
+   "w": 825,
+   "h": 1100
+  },
+  {
+   "file": "alice_change.webp",
+   "label": "How she changes",
+   "w": 2000,
+   "h": 1000
+  },
+  {
+   "file": "alice_short_face.webp",
+   "label": "Hair cut",
+   "w": 825,
+   "h": 1100
+  },
+  {
+   "file": "alice_short.webp",
+   "label": "Hair cut, full figure",
+   "w": 825,
+   "h": 1100
+  },
+  {
+   "file": "alice_patch_face.webp",
+   "label": "Eyepatch",
+   "w": 825,
+   "h": 1100
+  },
+  {
+   "file": "alice_patch.webp",
+   "label": "Eyepatch, full figure",
+   "w": 825,
+   "h": 1100
+  },
+  {
+   "file": "cast.webp",
+   "label": "The whole cast",
+   "w": 2000,
+   "h": 938
+  }
+ ],
+ "mitzi": [
+  {
+   "file": "mitzi.webp",
+   "label": "Front",
+   "w": 825,
+   "h": 1100
+  },
+  {
+   "file": "mitzi_face.webp",
+   "label": "Close-up",
+   "w": 825,
+   "h": 1100
+  },
+  {
+   "file": "mitzi_back.webp",
+   "label": "Back",
+   "w": 825,
+   "h": 1100
+  },
+  {
+   "file": "cast.webp",
+   "label": "The whole cast",
+   "w": 2000,
+   "h": 938
+  }
+ ],
+ "victoria": [
+  {
+   "file": "victoria.webp",
+   "label": "Front",
+   "w": 825,
+   "h": 1100
+  },
+  {
+   "file": "victoria_face.webp",
+   "label": "Close-up",
+   "w": 825,
+   "h": 1100
+  },
+  {
+   "file": "victoria_back.webp",
+   "label": "Back",
+   "w": 825,
+   "h": 1100
+  },
+  {
+   "file": "cast.webp",
+   "label": "The whole cast",
+   "w": 2000,
+   "h": 938
+  }
+ ],
+ "hestia": [
+  {
+   "file": "hestia.webp",
+   "label": "Front",
+   "w": 825,
+   "h": 1100
+  },
+  {
+   "file": "hestia_face.webp",
+   "label": "Close-up",
+   "w": 825,
+   "h": 1100
+  },
+  {
+   "file": "hestia_back.webp",
+   "label": "Back",
+   "w": 825,
+   "h": 1100
+  },
+  {
+   "file": "forms.webp",
+   "label": "The whole change",
+   "w": 2000,
+   "h": 938
+  },
+  {
+   "file": "hestia_unveiled.webp",
+   "label": "Unveiled",
+   "w": 825,
+   "h": 1100
+  },
+  {
+   "file": "hestia_ascendant.webp",
+   "label": "Ascendant",
+   "w": 825,
+   "h": 1100
+  },
+  {
+   "file": "white_ox.webp",
+   "label": "The White Ox",
+   "w": 1100,
+   "h": 1100
+  },
+  {
+   "file": "white_ox_open.webp",
+   "label": "The White Ox, eyes open",
+   "w": 1100,
+   "h": 1100
+  },
+  {
+   "file": "white_ox_open_face.webp",
+   "label": "Eyes open, close-up",
+   "w": 1100,
+   "h": 1100
+  },
+  {
+   "file": "cast.webp",
+   "label": "The whole cast",
+   "w": 2000,
+   "h": 938
+  }
+ ],
+ "charon": [
+  {
+   "file": "charon.webp",
+   "label": "Front",
+   "w": 825,
+   "h": 1100
+  },
+  {
+   "file": "charon_face.webp",
+   "label": "Close-up",
+   "w": 825,
+   "h": 1100
+  },
+  {
+   "file": "charon_back.webp",
+   "label": "Back",
+   "w": 825,
+   "h": 1100
+  },
+  {
+   "file": "cast.webp",
+   "label": "The whole cast",
+   "w": 2000,
+   "h": 938
+  }
+ ]
+}
