@@ -217,7 +217,7 @@ export const combatScreen = {
   },
 
   doPeek(uid) {
-    if (!canPeek(app.state, uid)) return;
+    if (this.playing || !canPeek(app.state, uid)) return;
     peek(app.state, uid);
     audio.sfx('peek');
     const slot = this.foeSlots().find((f) => f.e.uid === uid);
@@ -237,13 +237,13 @@ export const combatScreen = {
     this.playNext();
   },
 
-  /** Who is on the field, and the HP (and supplies) they have, right now. */
+  /** The round, who is on the field, and the HP (and supplies) they have, right now. */
   snapshot() {
     const hp = { payload: app.state.supplies };
     for (const m of partyMembers(app.state)) hp[memberId(m)] = m.hp;
     const standing = this.c.enemies.filter((e) => e.alive);
     for (const e of standing) hp[e.uid] = e.hp;
-    return { hp, foes: new Set(standing.map((e) => e.uid)), fallen: {} };
+    return { round: this.c.round, hp, foes: new Set(standing.map((e) => e.uid)), fallen: {} };
   },
 
   /** HP to show for a member, a foe or the 'payload': as of the last blow played, or live between rounds. */
@@ -573,6 +573,7 @@ export const combatScreen = {
     const c = this.c;
     clear(app.ui);
     this.gauges = {};
+    const round = this.shown?.round ?? c.round; // the rules are already on to the next one
     const ui = app.ui;
     const supplies = this.hpOf('payload', s.supplies);
     const supplyText = h('b', String(supplies));
@@ -590,7 +591,7 @@ export const combatScreen = {
         h('span.spacer'),
         h('span.stat', { title: 'Supplies — unguarded attacks hit these. At zero, the party falls.' }, '⛁ Supplies', supplyText, h('div.meter', supplyBar)),
         h('span.stat', { title: 'Mana — spent to imbue strikes with gems. Only rest restores it.' }, '✦ Mana', h('b', `${s.mana}`), h('div.meter', { style: { width: '70px' } }, bar(s.mana, s.maxMana, 'mana'))),
-        h('span.stat', { title: 'Round' }, '◷', h('b', `${c.round}`)),
+        h('span.stat', { title: 'Round' }, '◷', h('b', `${round}`)),
       ),
     );
 
@@ -609,7 +610,7 @@ export const combatScreen = {
       ui.append(
         h(
           'div.panel.command',
-          h('div.who', h('h3', `Round ${c.round}`), h('div.sub', this.playing ? 'Everything happens at once — one blow at a time.' : '')),
+          h('div.who', h('h3', `Round ${round}`), h('div.sub', this.playing ? 'Everything happens at once — one blow at a time.' : '')),
           h('div.acts', h('div.hint', { style: { fontSize: '19px', color: 'var(--ink)', lineHeight: 1.4 } }, this.logLine || '…')),
           this.playing
             ? h(
@@ -671,8 +672,8 @@ export const combatScreen = {
     });
     if (standing) app.ui.append(hit);
 
-    // intent / vision
-    if (!e.alive || c.phase !== 'plan') return;
+    // intent / vision — while a round plays out, these already belong to the next one
+    if (!e.alive || this.playing || c.phase !== 'plan') return;
     const view = intentView(s, e);
     const intentEl = h('div.intent', { style: { left: `${cardX}px`, top: `${big ? cardTop - 6 : top - 40}px` } });
     if (view.visible) {

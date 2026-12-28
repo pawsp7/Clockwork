@@ -61,9 +61,10 @@ test('a round plays out from the field before it to the settled result', () => {
         const s = screenFor(state);
         for (let round = 0; round < 25 && c.phase === 'plan'; round++) {
           randomOrders(state);
-          const before = { foes: c.enemies.filter((e) => e.alive).map((e) => e.uid), hp: partyMembers(state).map((m) => m.hp), supplies: state.supplies };
+          const before = { round: c.round, foes: c.enemies.filter((e) => e.alive).map((e) => e.uid), hp: partyMembers(state).map((m) => m.hp), supplies: state.supplies };
           s.finished = false;
           s.endTurn(); // plays the first event; nothing has landed yet
+          assert.equal(s.shown.round, before.round);
           for (const uid of before.foes) assert.ok(s.foeSlots().some((f) => f.e.uid === uid), 'everyone who was standing is on show');
           for (let guard = 0; !s.finished && guard < 200; guard++) {
             const ev = s.c.events[s.c.events.length - s.queue.length - 1];
@@ -116,6 +117,26 @@ test('a killing blow lands on its target, and skipping past it leaves the next r
     s.shown = s.snapshot();
     s.wound(old, boss.uid, 5);
     assert.equal(s.hpOf(boss.uid), boss.hp);
+  } finally {
+    mock.timers.reset();
+  }
+});
+
+test('the next round cannot be glimpsed while this one plays out', () => {
+  mock.timers.enable({ apis: ['setTimeout'] });
+  try {
+    seed(3);
+    const state = fight('fort_boss');
+    const c = state.combat;
+    const s = screenFor(state);
+    s.endTurn(); // nobody acts, so nobody falls: more foes than glimpses
+    assert.ok(s.playing && c.visionLeft > 0);
+    const { visionLeft } = c;
+    for (const e of c.enemies) s.doPeek(e.uid);
+    assert.equal(c.visionLeft, visionLeft);
+    s.playing = false;
+    s.doPeek(c.enemies[0].uid);
+    assert.equal(c.visionLeft, visionLeft - 1, 'but it can be once orders are being given');
   } finally {
     mock.timers.reset();
   }
