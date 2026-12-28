@@ -1,0 +1,56 @@
+/* The figurines' layers: WebGL over the painted backdrop, then numbers and sparks over the figurines. */
+#figures,
+#over {
+  position: absolute;
+  inset: 0;
+  width: 960px;
+  height: 540px;
+  pointer-events: none;
+}
+#over {
+  image-rendering: pixelated;
+}
+#figures[hidden],
+#over[hidden] {
+  display: none;
+}
+
+/* solid people behind the name tags: keep the tags readable */
+.hero-card .name,
+.hero-card .hp,
+.foe .name {
+  text-shadow: 0 1px 0 #000, 0 2px 0 #000, 0 0 5px #000, 0 0 9px #000;
+}
+
+.bouts {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.bouts .btn {
+  justify-content: flex-start;
+  text-align: left;
+}
+.bout {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.bout b {
+  font-weight: 400;
+  font-size: 16px;
+}
+.bout small {
+  font-size: 12px;
+  color: var(--ink-dim);
+}
+.title-menu {
+  gap: 9px;
+}
+
+/* the party is celebrating on the left: don't cover them */
+.result {
+  left: 688px;
+  top: 46%;
+  width: 400px;
+}

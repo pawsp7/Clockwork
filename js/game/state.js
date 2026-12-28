@@ -158,7 +158,12 @@ export function clone(obj) {
 
 // ─── Persistence ───────────────────────────────────────────────────────────
 
-const KEY = 'clockwork.save';
+let KEY = 'clockwork.save';
+
+/** Keep saves under another name, so an edition of the game (see 3d/) never touches the main one's. */
+export function saveUnder(name) {
+  KEY = name;
+}
 
 function storage() {
   try {

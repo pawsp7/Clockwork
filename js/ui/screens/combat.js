@@ -340,6 +340,11 @@ export const combatScreen = {
     this.anim[id] = { ...(this.anim[id] || {}), ...props, t0: performance.now() };
   },
 
+  /** Milliseconds between the start of a blow and the moment it lands. */
+  hitDelay() {
+    return HIT();
+  },
+
   animate(ev) {
     const fx = app.fx;
     if (ev.text) this.logLine = ev.text;
@@ -357,7 +362,7 @@ export const combatScreen = {
           if (big) fx.shake(5, 180);
           if (ev.element) fx.burst(to.x, to.y, elementColor(ev.element), 10, 140);
           audio.sfx(big ? 'bigstrike' : 'strike');
-        }, HIT());
+        }, this.hitDelay(ev));
         return STEP();
       }
       case 'strikeBlocked': {
@@ -367,7 +372,7 @@ export const combatScreen = {
           fx.text(to.x, to.y - 30, 'BLOCKED', '#a8c0d8', { size: 20 });
           fx.ring(to.x, to.y, '#8ab0d8', 46);
           audio.sfx('blocked');
-        }, HIT());
+        }, this.hitDelay(ev));
         return STEP();
       }
       case 'study': {
@@ -430,7 +435,7 @@ export const combatScreen = {
           if (ev.profile && app.state.notebook.unlocked && !ev.enemy.startsWith('thug')) {
             fx.text(from.x, from.y - 70, `${LABEL[ev.profile.element]} ${LABEL[ev.profile.type]}`, elementColor(ev.profile.element), { size: 16, rise: 18 });
           }
-        }, HIT());
+        }, this.hitDelay(ev));
         return STEP() + 80;
       }
       case 'sweep': {
@@ -446,7 +451,7 @@ export const combatScreen = {
               fx.text(to.x, to.y - 40, `−${hit.dmg}`, '#ff8a7a', { size: 24 });
             }
           }
-        }, HIT());
+        }, this.hitDelay(ev));
         return STEP() + 200;
       }
       case 'enemyGuard':

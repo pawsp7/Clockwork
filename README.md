@@ -84,6 +84,15 @@ The character art for Alice, Mitzi, Victoria and Hestia comes from [`references/
 
 Press **?** in the Studio for every shortcut.
 
+## Clockwork 3D
+
+The same game with its battles fought by the figurines: <https://pawsp7.github.io/Clockwork/3d/>, or <http://localhost:4173/3d/> after `npm start`. The story, rules, town and controls are the main game's own code; only the battlefield is different. **Sparring** on the title screen starts any fight right away.
+
+- **The party** are the gallery's models and change with the story like their sprites do (Alice loses her hair, then her eye). Alice's watch unfolds into the sword, whip or wand it was reforged as.
+- **Everyone else** has no figurine, so `3d/creatures.js` builds them in code: the 36 creatures (which still hide whatever the notebook doesn't know), the four guardians, the thugs, the hired blades and the Hollow Faithful. The White Ox is its own figurine.
+- **Saves are separate** from the main game's. Without WebGL, battles fall back to the pixel version.
+- `3d/models/` holds lighter copies of `gallery/models/`. After changing a figurine, run `3d/tools/slim.mjs` again.
+
 ## Figurines
 
 The cast also exist as 3D figurines, modelled and animated in Blender. The gallery shows them live in the browser, every animation included: <https://pawsp7.github.io/Clockwork/gallery/>, or <http://localhost:4173/gallery/> after `npm start`. Hestia's page goes all the way to the White Ox. The models and renders are described in [`art/README.md`](./art/README.md).
@@ -115,6 +124,7 @@ js/
 tests/      node:test suite + a headless driver that can play the whole game
 dev/        art preview pages (sprites, portraits, creatures, scenes)
 gallery/    the 3D figurine viewer (three.js is bundled in lib/)
+3d/         Clockwork 3D: the main game with figurines in its battles
 studio/     Clockwork Studio, the pixel-art editor
   js/core/  pure pixel code: raster tools, documents, undo, GIF, PSP, palettes (tested under Node)
   js/ui/    canvas, panels, dialogs, menus
