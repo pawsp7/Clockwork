@@ -33,6 +33,8 @@ Everything is self-contained: no build step, no dependencies, fonts are bundled,
 
 **The cart.** Attacks nobody engaged hit your **supplies** instead, one blow at a time. Supplies also drain by one per traveller for every step and every battle. You leave town with 100. At zero, the party falls.
 
+**Auto battle.** Press **A** (or *Auto*) and everyone repeats the last order you gave them, round after round and fight after fight: same action, same gem, same enemy, or whoever has taken its place. Anyone without an order yet strikes. It never uses items, and it hands back control when someone falls, when supplies drop to 25, at a guardian, or as soon as you give an order yourself.
+
 **Elements.** Water beats Fire, Fire beats Earth, Earth beats Electric, Electric beats Water. Imbuing a strike with a gem costs mana, and using an element leaves the user *exposed* to its counter for the next round. That applies to enemies too.
 
 **The notebook.** There are 36 creatures, one for every eye/shape/limb combination. They start as shadows. Whatever you see a creature do is written next to every feature you know. When the notes for an enemy's known features agree, the notebook predicts its attack, and the watch shows the prediction. Learn all three features and that species is named on sight forever after.
@@ -65,7 +67,7 @@ Everything can be played with the mouse or with the keyboard alone.
 | Gehenna | **1–5** Inn · Pub · Church · Smithy · Clinic · **M** leave town · **P** party · **N** notebook |
 | Map | **← → ↑ ↓** pick a destination · **Enter** set out · **B** back |
 | Trail | **Enter** continue (conversations start on their own) · **P** · **N** |
-| Combat | **V** then a number: glimpse an enemy · **1–5** Strike / Guard / Item / Wait / Study, then the enemy's (or ally's) number · **G** cycle gem · **X** then a number: examine · **Tab** next member · **Backspace** cancel · **Enter** end turn, then **Enter / Space** for each blow as it lands · **S** speed up (blows play out by themselves) |
+| Combat | **V** then a number: glimpse an enemy · **1–5** Strike / Guard / Item / Wait / Study, then the enemy's (or ally's) number · **G** cycle gem · **X** then a number: examine · **Tab** next member · **Backspace** cancel · **Enter** end turn, then **Enter / Space** for each blow as it lands · **S** speed up (blows play out by themselves) · **A** auto battle |
 
 **Saving.** Open the menu with **Esc**. There are three slots plus the autosave, and you can save in town, on the trail, or mid-fight while giving orders. If the party falls, the watch can rewind you to the morning you set out. Battle speed, *Speed up battles* and text speed are in Settings.
 
@@ -83,6 +85,15 @@ The character art for Alice, Mitzi, Victoria and Hestia comes from [`references/
 - **Files:** export PNG at any whole-number scale, sprite sheets, animated GIFs and Paint Shop Pro `.psp` files with their layers (the same format as `art/src/to_psp.py`). Palettes load and save as `.gpl`, `.pal` (JASC, Paint Shop Pro's own) and `.hex`. Projects save as `.studio.json`, and open drawings autosave in the browser.
 
 Press **?** in the Studio for every shortcut.
+
+## Clockwork 3D
+
+The same game with its battles fought by the figurines: <https://pawsp7.github.io/Clockwork/3d/>, or <http://localhost:4173/3d/> after `npm start`. The story, rules, town and controls are the main game's own code; only the battlefield is different. **Sparring** on the title screen starts any fight right away.
+
+- **The party** are the gallery's models and change with the story like their sprites do (Alice loses her hair, then her eye). Alice's watch unfolds into the sword, whip or wand it was reforged as.
+- **Everyone else** has no figurine, so `3d/creatures.js` builds them in code: the 36 creatures (which still hide whatever the notebook doesn't know), the four guardians, the thugs, the hired blades and the Hollow Faithful. The White Ox is its own figurine.
+- **Saves are separate** from the main game's. Without WebGL, battles fall back to the pixel version.
+- `3d/models/` holds lighter copies of `gallery/models/`. After changing a figurine, run `3d/tools/slim.mjs` again.
 
 ## Figurines
 
@@ -115,6 +126,7 @@ js/
 tests/      node:test suite + a headless driver that can play the whole game
 dev/        art preview pages (sprites, portraits, creatures, scenes)
 gallery/    the 3D figurine viewer (three.js is bundled in lib/)
+3d/         Clockwork 3D: the main game with figurines in its battles
 studio/     Clockwork Studio, the pixel-art editor
   js/core/  pure pixel code: raster tools, documents, undo, GIF, PSP, palettes (tested under Node)
   js/ui/    canvas, panels, dialogs, menus
