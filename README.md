@@ -110,7 +110,7 @@ The setting is remembered in your browser; `?debug=0` turns it off.
 
 
 ```bash
-npm test          # rules, story wiring, full headless playthroughs, and the Studio's pixel code
+npm test          # rules, story wiring, battle playback, full headless playthroughs, and the Studio's pixel code
 npm run sim       # balance: supplies left per dungeon over 20 seeded runs
 npm run balance   # per-battle rounds and supply loss
 ```

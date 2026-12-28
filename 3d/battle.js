@@ -2,9 +2,8 @@ import * as THREE from 'three';
 import { app } from '../js/ui/app.js';
 import { combatScreen, elementColor } from '../js/ui/screens/combat.js';
 import { drawScene, vignette } from '../js/art/fx.js';
-import { partyMembers, memberId, weaponType } from '../js/game/state.js';
+import { partyMembers, weaponType } from '../js/game/state.js';
 import { RULES } from '../js/data/constants.js';
-import { ITEMS } from '../js/data/world.js';
 import { Stage3D, PX, SW, SH, ELEMENT, GLOW } from './stage.js';
 import { Hero, Ox, figureOf, loadHero, loadOx } from './heroes.js';
 import { Creature, Hooded, Cart, makeFoe, mercLook } from './creatures.js';
@@ -188,17 +187,9 @@ export const battle3d = {
 
   // ─── showing the round ───────────────────────────────────────────────────
 
-  endTurn() {
-    if (!this.live) return flat.endTurn.call(this);
-    const c = this.c;
-    const before = {
-      foes: new Set(c.enemies.filter((e) => e.alive).map((e) => e.uid)),
-      learnt: new Set(),
-      hp: Object.fromEntries([...c.enemies.map((e) => [e.uid, e.hp]), ...partyMembers(app.state).map((m) => [memberId(m), m.hp])]),
-    };
-    this.shown = before;
-    flat.endTurn.call(this);
-    if (!this.playing && c.phase === 'plan') this.shown = null; // not everyone had orders
+  /** The main game's record of the field, plus what has been learnt so far this round. */
+  snapshot() {
+    return { ...flat.snapshot.call(this), learnt: new Set() };
   },
 
   finishRound() {
@@ -223,13 +214,6 @@ export const battle3d = {
     return Math.round((at / rate()) * 1000);
   },
 
-  /** Health bars fall when the blow lands, not when the round is decided. */
-  settle(id, change) {
-    if (!this.shown || !(id in this.shown.hp)) return;
-    const m = this.c.enemies.find((e) => e.uid === id) || partyMembers(app.state).find((x) => memberId(x) === id);
-    this.shown.hp[id] = Math.max(0, Math.min(m?.maxHp ?? 99, this.shown.hp[id] + change));
-  },
-
   later(ms, fn) {
     const token = this.token;
     setTimeout(() => this.token === token && this.live && fn(), ms);
@@ -241,7 +225,6 @@ export const battle3d = {
     const get = (id) => this.actors.get(id);
     const delay = ev.who || ev.enemy ? this.hitDelay(ev) : 0;
     let length = 0; // how long this needs on stage, in seconds at normal speed
-    const redraw = () => this.playing && this.sync();
     switch (ev.type) {
       case 'strike': {
         length = 1;
@@ -253,8 +236,6 @@ export const battle3d = {
           stage.flash(foe.chest(), color, big ? 90 : 45);
           stage.shards(foe.chest(), color, big ? 20 : 10, big ? 5 : 3.5);
           if (get(ev.who)?.figure === 'hestia') stage.pillar(foe.at, '#fff0b8', 0.9);
-          this.settle(ev.enemy, -ev.dmg);
-          redraw();
         });
         break;
       }
@@ -277,9 +258,7 @@ export const battle3d = {
         get(ev.who)?.emote('item');
         const to = ev.to ? [ev.to] : [...this.actors].filter(([, a]) => a.facing > 0 && !a.down).map(([id]) => id);
         for (const id of to) {
-          const m = partyMembers(app.state).find((x) => memberId(x) === id);
           if (ev.item === 'salts') get(id)?.revive();
-          this.settle(id, ev.item === 'salts' ? Math.ceil((m?.maxHp || 0) / 2) : ITEMS[ev.item]?.heal || 0);
           const a = get(id);
           if (a) stage.pillar(a.at, '#8af0a0', 0.8, 0.9);
         }
@@ -294,20 +273,14 @@ export const battle3d = {
           } else {
             if (ev.guarded) this.shieldFor(ev.to);
             else stage.flash(get(ev.to)?.chest() || this.cart.chest(), '#ff6a50', 40);
-            this.settle(ev.to, -ev.dmg);
-            redraw();
           }
         });
         break;
       case 'sweep':
         length = 1.2;
         this.later(delay, () => {
-          for (const hit of ev.hits) {
-            if (hit.guarded) this.shieldFor(hit.to);
-            this.settle(hit.to, -(hit.dmg || 0));
-          }
+          for (const hit of ev.hits) if (hit.guarded) this.shieldFor(hit.to);
           stage.ripple(stage.ground(260, FEET), '#ffb0a0', 7, 0.7);
-          redraw();
         });
         break;
       case 'enemyGuard':
@@ -322,7 +295,6 @@ export const battle3d = {
           stage.shards(a.chest(), '#4a4058', 22, 4.5);
           a.vanish();
         }
-        this.later(650, () => this.shown?.foes.delete(ev.enemy));
         break;
       }
       case 'memberDown':
@@ -413,21 +385,6 @@ export const battle3d = {
     return this.trial ? 'This is only a sparring match. There is nothing to save.' : flat.saveBlockedReason;
   },
 
-  // ─── interface ───────────────────────────────────────────────────────────
-
-  foeDom(slot, guide) {
-    if (!this.shown) return flat.foeDom.call(this, slot, guide);
-    const { e } = slot;
-    const view = Object.create(e, { hp: { value: this.shown.hp[e.uid] ?? e.hp }, alive: { value: true } });
-    flat.foeDom.call(this, { ...slot, e: view }, guide);
-  },
-
-  heroDom(slot) {
-    if (!this.shown) return flat.heroDom.call(this, slot);
-    const view = Object.create(slot.m, { hp: { value: this.shown.hp[slot.id] ?? slot.m.hp } });
-    flat.heroDom.call(this, { ...slot, m: view });
-  },
-
   // ─── render ──────────────────────────────────────────────────────────────
 
   render(ctx, t, dt = 16) {
@@ -446,7 +403,7 @@ export const battle3d = {
     const sec = dt / 1000;
     drawScene(ctx, c.bg, t);
     this.muster();
-    this.cart.stock(app.state.supplies / RULES.supplyMax);
+    this.cart.stock(this.hpOf('payload', app.state.supplies) / RULES.supplyMax);
     this.cart.update(sec);
     for (const a of this.actors.values()) a.update(sec);
     this.markGround(t);

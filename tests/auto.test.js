@@ -100,8 +100,10 @@ test('auto battle hands back control when someone falls or supplies run low', ()
   assert.equal(alarm(s, before), null);
   s.supplies = 20;
   assert.match(alarm(s, before), /Supplies/);
-  s.heroes.mitzi.hp = 0;
+  s.combat.events = [{ type: 'memberDown', who: 'mitzi' }];
+  s.heroes.mitzi.hp = 1; // won all the same, and back on her feet
   assert.match(alarm(s, before), /Mitzi/);
+  s.combat.events = [];
   assert.equal(alarm(s, condition(s)), null, 'only once');
 });
 

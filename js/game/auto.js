@@ -69,7 +69,9 @@ export const condition = (state) => ({ up: livingMembers(state).map(memberId), s
 
 /** Why auto battle should hand back control after a round, or null to carry on. */
 export function alarm(state, before) {
-  const fallen = before.up.map((id) => memberById(state, id)).find((m) => m && m.hp <= 0);
+  // ask what happened, not who is down now: winning puts the fallen back on their feet
+  const fell = new Set(state.combat.events.filter((ev) => ev.type === 'memberDown').map((ev) => ev.who));
+  const fallen = before.up.filter((id) => fell.has(id)).map((id) => memberById(state, id))[0];
   if (fallen) return `${fallen.name} is down. Auto battle stops.`;
   if (before.supplies > LOW_SUPPLIES && state.supplies <= LOW_SUPPLIES) return 'Supplies are running low. Auto battle stops.';
   return null;
