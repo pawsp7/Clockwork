@@ -53,9 +53,13 @@ export const battle3d = {
     this.live = false;
     this.shown = null;
     this.token = {};
+    this.placed = false;
     this.trial = params.trial || null;
     flat.enter.call(this, params);
-    this.raise(this.token);
+    const { token } = this;
+    this.raise(token).finally(() => {
+      if (this.token === token) this.placed = true;
+    });
   },
 
   exit() {
@@ -99,6 +103,10 @@ export const battle3d = {
     document.getElementById('figures').hidden = false;
     over().hidden = false;
     this.sync();
+  },
+
+  settled() {
+    return this.placed;
   },
 
   // ─── who stands where ────────────────────────────────────────────────────

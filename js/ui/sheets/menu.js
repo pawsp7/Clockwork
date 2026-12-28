@@ -145,6 +145,7 @@ const KEYS = [
       ['Tab', 'Next party member'],
       ['Backspace', 'Cancel / clear an order'],
       ['Enter', 'End turn · skip ahead while blows land'],
+      ['A', 'Auto battle: repeat everyone’s last orders'],
     ],
   ],
 ];

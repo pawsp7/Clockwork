@@ -44,6 +44,7 @@ export function createState() {
     materials: 2,
     items: { salve: 2, panacea: 0, salts: 1 },
     gems: { fire: 0, water: 0, earth: 0, electric: 0 },
+    orders: {}, // each member's last order, for auto battle (see game/auto.js)
     notebook: { unlocked: false, traits: {}, species: {}, known: {}, fresh: [] },
     lore: { found: [] },
     talks: [], // town conversations already heard (see story/talks.js)

@@ -19,6 +19,7 @@ import {
   displayName,
 } from '../../game/combat.js';
 import { livingMembers, partyMembers, memberId, memberById, memberGems, attackPower, weaponType } from '../../game/state.js';
+import { rememberOrders, repeatOrders, condition, alarm } from '../../game/auto.js';
 import { infer, profileLabel } from '../../game/notebook.js';
 import { afterBattle } from '../../game/expedition.js';
 import { INTENT_INFO } from '../../data/monsters.js';
@@ -32,7 +33,7 @@ const FEET = 342;
 const PACE = { slow: 2.2, normal: 1.6, fast: 0.85 };
 const pace = () => PACE[app.settings.battleSpeed] || PACE.normal;
 /** With "Speed up" off, each blow waits for a button press before the next one lands. */
-const autoPlay = () => !!app.settings.battleAuto;
+const autoPlay = () => !!app.settings.battleAuto || !!app.autoBattle;
 /** How long each event lingers, and how long before a blow lands. */
 const STEP = () => Math.round(520 * pace());
 const HIT = () => Math.round(170 * Math.min(pace(), 1.5));
@@ -64,15 +65,19 @@ export const combatScreen = {
     this.lastTip = null;
     const boss = this.c.kind === 'boss';
     audio.music(this.c.bossId === 'white_ox' ? 'ox' : boss ? 'boss' : 'battle');
+    // it carries on from fight to fight, but not into one that deserves attention, or another save
+    if (boss || this.c.tutorial || this.autoState !== app.state) app.autoBattle = false;
     this.bannerShown = false;
     this.pickActive();
     this.sync();
+    this.autoRound();
     this.banner(this.c.kind === 'tutorial' ? 'Two Thugs' : boss ? this.c.enemies[0].name : 'Ambush', this.c.kind === 'tutorial' ? 'a lesson' : boss ? 'boss' : this.c.label);
   },
 
   exit() {
     this.tip?.remove();
     clearTimeout(this.timer);
+    clearTimeout(this.autoTimer);
   },
 
   banner(title, sub) {
@@ -132,6 +137,7 @@ export const combatScreen = {
     const c = this.c;
     const m = memberById(app.state, this.active);
     if (!m) return;
+    this.stopAuto();
     const a = actionsFor(app.state, m).find((x) => x.id === action);
     if (!a || a.disabled) {
       if (a?.disabled) app.toast(a.disabled, false);
@@ -208,6 +214,7 @@ export const combatScreen = {
     }
     const m = memberById(app.state, id);
     if (!m || m.hp <= 0) return;
+    this.stopAuto();
     clearPlan(app.state, id);
     this.active = id;
     this.mode = null;
@@ -227,9 +234,10 @@ export const combatScreen = {
     if (this.playing || !readyToResolve(app.state)) return;
     const c = this.c;
     // remember which members were standing before
-    this.before = {
-      supplies: app.state.supplies,
-    };
+    this.before = condition(app.state);
+    rememberOrders(app.state);
+    if (app.autoBattle) repeatOrders(app.state);
+    clearTimeout(this.autoTimer);
     const events = resolveRound(app.state);
     this.queue = events.slice();
     this.playing = true;
@@ -270,6 +278,7 @@ export const combatScreen = {
 
   /** Toggle "Speed up": blows play out on their own instead of one press at a time. */
   toggleSpeedUp() {
+    if (app.autoBattle) return;
     app.settings.battleAuto = !app.settings.battleAuto;
     app.saveSettings();
     if (this.playing && autoPlay() && this.awaiting) {
@@ -277,6 +286,63 @@ export const combatScreen = {
       this.timer = setTimeout(() => this.playNext(), Math.round(STEP() / 2));
     }
     this.sync();
+  },
+
+  // ─── auto battle ───────────────────────────────────────────────────────
+  /** Repeat everyone's last orders, round after round, until the player steps in. */
+  toggleAuto() {
+    if (this.c.tutorial) return app.toast('Learn the watch first.', false);
+    if (app.autoBattle) this.stopAuto();
+    else {
+      app.autoBattle = true;
+      this.autoState = app.state;
+      this.mode = null;
+      this.pending = null;
+      this.hideTip();
+      if (this.playing && this.awaiting) return this.playNext();
+      this.autoRound();
+    }
+    this.sync();
+  },
+
+  stopAuto() {
+    app.autoBattle = false;
+    clearTimeout(this.autoTimer);
+  },
+
+  /** Whether the battlefield is set and a round may begin. */
+  settled() {
+    return true;
+  },
+
+  /** Give the orders, leave a moment to read them, then end the turn. */
+  autoRound() {
+    clearTimeout(this.autoTimer);
+    const idle = () => app.autoBattle && this.c.phase === 'plan' && !this.playing && !this.won;
+    if (!idle()) return;
+    const then = (ms, fn) => {
+      this.autoTimer = setTimeout(() => {
+        if (!idle()) return;
+        if (app.sheet || app.transitioning || this.mode || !this.settled()) then(200, fn);
+        else fn();
+      }, ms);
+    };
+    then(Math.round(250 * pace()), () => {
+      rememberOrders(app.state);
+      repeatOrders(app.state);
+      this.pickActive();
+      this.sync();
+      then(Math.round(550 * pace()), () => this.endTurn());
+    });
+  },
+
+  autoButton() {
+    const on = !!app.autoBattle;
+    return btn(on ? 'Auto ●' : 'Auto', () => this.toggleAuto(), {
+      cls: `tiny auto${on ? ' selected' : ''}`,
+      disabled: !!this.c.tutorial,
+      title: on ? 'Take back control (A)' : 'Everyone repeats their last order each round. Items are never used, and it stops if someone falls or supplies run low (A)',
+    });
   },
 
   speedUpButton() {
@@ -306,6 +372,9 @@ export const combatScreen = {
   finishRound() {
     const c = this.c;
     this.logLine = '';
+    const why = app.autoBattle && c.phase !== 'lost' ? alarm(app.state, this.before) : null;
+    if (why) app.toast(why, false);
+    if (why || c.phase === 'lost') this.stopAuto();
     if (c.phase === 'won') {
       audio.sfx('victory');
       this.showVictory();
@@ -325,6 +394,7 @@ export const combatScreen = {
     }
     this.pickActive();
     this.sync();
+    this.autoRound();
   },
 
   // ─── event animation ───────────────────────────────────────────────────
@@ -567,7 +637,8 @@ export const combatScreen = {
           this.playing
             ? h(
                 'div.row.playback',
-                this.speedUpButton(),
+                this.autoButton(),
+                app.autoBattle ? null : this.speedUpButton(),
                 h('div.spacer'),
                 autoPlay() ? null : btn(this.queue.length ? 'Next' : 'Done', () => this.skipAhead(), { cls: 'primary small', key: '↵' }),
               )
@@ -704,7 +775,7 @@ export const combatScreen = {
     const go = h(
       'div.go',
       h('div.faint', { style: { fontSize: '12px', textAlign: 'center' } }, c.visionLeft > 0 ? `◉ ${c.visionLeft} glimpse${c.visionLeft > 1 ? 's' : ''} left` : unplanned ? `${unplanned} will wait` : 'All set'),
-      btn('End Turn', () => this.endTurn(), { cls: 'primary', disabled: !ready, key: '↵' }),
+      h('div.row.go-row', btn('End Turn', () => this.endTurn(), { cls: 'primary', disabled: !ready, key: '↵' }), this.autoButton()),
     );
     if (!m) {
       return h(
@@ -773,7 +844,7 @@ export const combatScreen = {
         body.append(h('div.hint', guide ? '' : 'Pick an order, then a target. Strike trades blows with attackers; Guard stops them cold.'));
       }
     }
-    body.append(h('div.keyhints', c.visionLeft > 0 ? h('span', h('b', 'V'), ' glimpse') : null, h('span', h('b', 'X'), ' examine'), memberGems(m).length && !c.tutorial ? h('span', h('b', 'G'), ' gem') : null, h('span', h('b', 'Tab'), ' next'), h('span', h('b', 'Esc'), ' menu')));
+    body.append(h('div.keyhints', c.visionLeft > 0 ? h('span', h('b', 'V'), ' glimpse') : null, h('span', h('b', 'X'), ' examine'), memberGems(m).length && !c.tutorial ? h('span', h('b', 'G'), ' gem') : null, h('span', h('b', 'Tab'), ' next'), c.tutorial ? null : h('span', h('b', 'A'), ' auto'), h('span', h('b', 'Esc'), ' menu')));
     return h('div.panel.command', who, body, go);
   },
 
@@ -1028,6 +1099,9 @@ export const combatScreen = {
       } else if (e.key.toLowerCase() === 's' && !e.ctrlKey && !e.metaKey) {
         e.preventDefault();
         this.toggleSpeedUp();
+      } else if (e.key.toLowerCase() === 'a' && !e.ctrlKey && !e.metaKey) {
+        e.preventDefault();
+        this.toggleAuto();
       }
       return;
     }
@@ -1043,6 +1117,7 @@ export const combatScreen = {
       e.preventDefault();
       if (this.mode) this.escape();
       else if (this.active) {
+        this.stopAuto();
         clearPlan(s, this.active);
         this.sync();
       }
@@ -1054,6 +1129,11 @@ export const combatScreen = {
       const i = living.findIndex((m) => memberId(m) === this.active);
       const next = living[(i + (e.shiftKey ? -1 : 1) + living.length) % living.length];
       this.selectHero(memberId(next));
+      return;
+    }
+    if (k === 'a' && !e.ctrlKey && !e.metaKey) {
+      e.preventDefault();
+      this.toggleAuto();
       return;
     }
     if (k === 'v') {

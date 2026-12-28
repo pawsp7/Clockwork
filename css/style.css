@@ -1304,7 +1304,7 @@ body {
   line-height: 1.35;
 }
 .command .go {
-  width: 160px;
+  width: 186px;
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -1883,4 +1883,18 @@ body.debug-on #stage::after {
 .command .acts .playback {
   margin-top: auto;
   flex-wrap: nowrap;
+}
+.command .go .go-row {
+  gap: 6px;
+  align-items: stretch;
+  flex-wrap: nowrap;
+}
+.command .go .go-row .primary {
+  flex: 1;
+}
+.command .go .go-row .auto {
+  flex: 0 0 62px;
+  justify-content: center;
+  font-size: 13px;
+  padding: 4px 0;
 }

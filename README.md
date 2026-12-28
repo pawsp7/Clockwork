@@ -33,6 +33,8 @@ Everything is self-contained: no build step, no dependencies, fonts are bundled,
 
 **The cart.** Attacks nobody engaged hit your **supplies** instead, one blow at a time. Supplies also drain by one per traveller for every step and every battle. You leave town with 100. At zero, the party falls.
 
+**Auto battle.** Press **A** (or *Auto*) and everyone repeats the last order you gave them, round after round and fight after fight: same action, same gem, same enemy, or whoever has taken its place. Anyone without an order yet strikes. It never uses items, and it hands back control when someone falls, when supplies drop to 25, at a guardian, or as soon as you give an order yourself.
+
 **Elements.** Water beats Fire, Fire beats Earth, Earth beats Electric, Electric beats Water. Imbuing a strike with a gem costs mana, and using an element leaves the user *exposed* to its counter for the next round. That applies to enemies too.
 
 **The notebook.** There are 36 creatures, one for every eye/shape/limb combination. They start as shadows. Whatever you see a creature do is written next to every feature you know. When the notes for an enemy's known features agree, the notebook predicts its attack, and the watch shows the prediction. Learn all three features and that species is named on sight forever after.
@@ -65,7 +67,7 @@ Everything can be played with the mouse or with the keyboard alone.
 | Gehenna | **1–5** Inn · Pub · Church · Smithy · Clinic · **M** leave town · **P** party · **N** notebook |
 | Map | **← → ↑ ↓** pick a destination · **Enter** set out · **B** back |
 | Trail | **Enter** continue (conversations start on their own) · **P** · **N** |
-| Combat | **V** then a number: glimpse an enemy · **1–5** Strike / Guard / Item / Wait / Study, then the enemy's (or ally's) number · **G** cycle gem · **X** then a number: examine · **Tab** next member · **Backspace** cancel · **Enter** end turn, then **Enter / Space** for each blow as it lands · **S** speed up (blows play out by themselves) |
+| Combat | **V** then a number: glimpse an enemy · **1–5** Strike / Guard / Item / Wait / Study, then the enemy's (or ally's) number · **G** cycle gem · **X** then a number: examine · **Tab** next member · **Backspace** cancel · **Enter** end turn, then **Enter / Space** for each blow as it lands · **S** speed up (blows play out by themselves) · **A** auto battle |
 
 **Saving.** Open the menu with **Esc**. There are three slots plus the autosave, and you can save in town, on the trail, or mid-fight while giving orders. If the party falls, the watch can rewind you to the morning you set out. Battle speed, *Speed up battles* and text speed are in Settings.
 
