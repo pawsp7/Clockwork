@@ -47,8 +47,14 @@ export function pix(src, scale = 2, cls = '') {
 }
 
 export function bar(value, max, cls = '') {
+  return setBar(h(`div.bar${cls ? '.' + cls : ''}`, h('i')), value, max);
+}
+
+/** Move a bar() that is already on the page: its width eases to the new value. */
+export function setBar(el, value, max) {
   const pct = Math.max(0, Math.min(100, (value / Math.max(1, max)) * 100));
-  return h(`div.bar${cls ? '.' + cls : ''}`, h('i', { style: { width: `${pct}%` } }));
+  el.firstChild.style.width = `${pct}%`;
+  return el;
 }
 
 export function gemEl(el, title) {

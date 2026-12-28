@@ -1,5 +1,5 @@
 import { app } from '../app.js';
-import { h, btn, bar, clear, gemEl } from '../dom.js';
+import { h, btn, bar, setBar, clear, gemEl } from '../dom.js';
 import { drawScene, vignette } from '../../art/fx.js';
 import { heroSprite, mercSprite, thugSprite } from '../../art/sprites.js';
 import { monsterArt, bossArt, faithfulArt, EYE_GLOW } from '../../art/creatures.js';
@@ -59,6 +59,8 @@ export const combatScreen = {
     this.pending = null;
     this.queue = [];
     this.playing = false;
+    this.shown = null; // the field as the player sees it while a round plays out
+    this.gauges = {};
     this.awaiting = false;
     this.logLine = '';
     this.lastTip = null;
@@ -92,7 +94,7 @@ export const combatScreen = {
 
   foeSlots() {
     const list = this.c.enemies;
-    const alive = list.filter((e) => e.alive || this.anim[e.uid]?.dying);
+    const alive = list.filter((e) => (this.shown ? this.shown.foes.has(e.uid) : e.alive || this.anim[e.uid]?.dying));
     const n = alive.length;
     const span = Math.min(370, 132 * (n - 1));
     const x0 = 712 - span / 2;
@@ -225,18 +227,52 @@ export const combatScreen = {
 
   endTurn() {
     if (this.playing || !readyToResolve(app.state)) return;
-    const c = this.c;
-    // remember which members were standing before
-    this.before = {
-      supplies: app.state.supplies,
-    };
+    // the round settles all at once: remember the field as it stood, to play the blows out against
+    this.shown = this.snapshot();
     const events = resolveRound(app.state);
     this.queue = events.slice();
     this.playing = true;
     this.mode = null;
     this.sync();
     this.playNext();
-    void c;
+  },
+
+  /** Who is on the field, and the HP (and supplies) they have, right now. */
+  snapshot() {
+    const hp = { payload: app.state.supplies };
+    for (const m of partyMembers(app.state)) hp[memberId(m)] = m.hp;
+    const standing = this.c.enemies.filter((e) => e.alive);
+    for (const e of standing) hp[e.uid] = e.hp;
+    return { hp, foes: new Set(standing.map((e) => e.uid)), fallen: {} };
+  },
+
+  /** HP to show for a member, a foe or the 'payload': as of the last blow played, or live between rounds. */
+  hpOf(id, live) {
+    return this.shown?.hp[id] ?? live;
+  },
+
+  /** Set the HP on show, moving its bar in place so the drop is animated. */
+  settle(id, hp) {
+    this.shown.hp[id] = hp;
+    this.gauges[id]?.(hp);
+  },
+
+  /** A blow lands. `shown` is the round it belongs to: that round may have been skipped past by now. */
+  wound(shown, id, dmg) {
+    if (!shown || shown !== this.shown) return;
+    this.settle(id, Math.max(0, shown.hp[id] - dmg));
+  },
+
+  /** An item takes effect, by the same rules as useItem() in game/combat.js. */
+  mend(ev) {
+    if (!this.shown) return;
+    const heal = ITEMS[ev.item].heal;
+    for (const m of ev.to ? [memberById(app.state, ev.to)] : partyMembers(app.state)) {
+      const id = memberId(m);
+      const hp = this.shown.hp[id];
+      if (ev.item === 'salts') this.settle(id, Math.ceil(m.maxHp / 2));
+      else if (hp > 0) this.settle(id, Math.min(m.maxHp, hp + heal));
+    }
   },
 
   playNext() {
@@ -305,6 +341,7 @@ export const combatScreen = {
 
   finishRound() {
     const c = this.c;
+    this.shown = null;
     this.logLine = '';
     if (c.phase === 'won') {
       audio.sfx('victory');
@@ -333,7 +370,8 @@ export const combatScreen = {
     if (hs) return { x: hs.x, y: hs.y - 70, foot: hs.y };
     const fs = this.foeSlots().find((s) => s.e.uid === id);
     if (fs) return { x: fs.x, y: fs.y - this.foeHeight(fs.e) / 2, foot: fs.y };
-    return { x: 480, y: 270, foot: FEET };
+    // the dead still trade the blow they were struck during
+    return this.shown?.fallen[id] || { x: 480, y: 270, foot: FEET };
   },
 
   kick(id, props) {
@@ -342,13 +380,15 @@ export const combatScreen = {
 
   animate(ev) {
     const fx = app.fx;
+    const shown = this.shown;
     if (ev.text) this.logLine = ev.text;
     switch (ev.type) {
       case 'strike': {
-        const to = this.pos(ev.enemy);
         this.kick(ev.who, { lunge: 1 });
         setTimeout(() => {
+          const to = this.pos(ev.enemy);
           this.kick(ev.enemy, { hurt: 1 });
+          this.wound(shown, ev.enemy, ev.dmg);
           fx.slash(to.x, to.y, ev.element ? elementColor(ev.element) : '#ffffff');
           const big = ev.tags.includes('weak') || ev.tags.includes('super') || ev.tags.includes('exposed');
           fx.text(to.x, to.y - 30, String(ev.dmg), big ? '#ffe28a' : '#ffffff', { size: big ? 34 : 28 });
@@ -361,9 +401,9 @@ export const combatScreen = {
         return STEP();
       }
       case 'strikeBlocked': {
-        const to = this.pos(ev.enemy);
         this.kick(ev.who, { lunge: 1 });
         setTimeout(() => {
+          const to = this.pos(ev.enemy);
           fx.text(to.x, to.y - 30, 'BLOCKED', '#a8c0d8', { size: 20 });
           fx.ring(to.x, to.y, '#8ab0d8', 46);
           audio.sfx('blocked');
@@ -390,6 +430,7 @@ export const combatScreen = {
       }
       case 'item': {
         const to = this.pos(ev.to || ev.who);
+        this.mend(ev);
         audio.sfx('heal');
         fx.text(to.x, to.y - 30, ev.item === 'salts' ? 'REVIVED' : '+', '#9ae0a0', { size: 22 });
         fx.burst(to.x, to.y, '#9ae0a0', 10, 90);
@@ -403,6 +444,7 @@ export const combatScreen = {
         const from = this.pos(ev.enemy);
         this.kick(ev.enemy, { lunge: -1 });
         setTimeout(() => {
+          this.wound(shown, ev.to, ev.dmg);
           if (ev.to === 'payload') {
             this.kick('cart', { hurt: 1 });
             fx.text(78, FEET - 90, `−${ev.dmg}`, '#ff9a7a', { size: 30 });
@@ -440,6 +482,7 @@ export const combatScreen = {
           fx.shake(8, 260);
           for (const hit of ev.hits) {
             const to = this.pos(hit.to);
+            this.wound(shown, hit.to, hit.dmg);
             if (hit.guarded) fx.ring(to.x, to.y, '#9ac0e8', 40);
             else {
               this.kick(hit.to, { hurt: 1 });
@@ -460,11 +503,13 @@ export const combatScreen = {
       case 'enemyDown': {
         this.anim[ev.enemy] = { ...(this.anim[ev.enemy] || {}), dying: performance.now() };
         const p = this.pos(ev.enemy);
+        if (shown) shown.fallen[ev.enemy] = p;
         fx.burst(p.x, p.y, '#2a2230', 18, 160);
         fx.burst(p.x, p.y, '#c8b8d0', 8, 90);
         audio.sfx('kill');
         setTimeout(() => {
           delete this.anim[ev.enemy];
+          shown?.foes.delete(ev.enemy);
           this.sync();
         }, 700);
         return STEP();
@@ -477,11 +522,10 @@ export const combatScreen = {
       }
       case 'summon': {
         audio.sfx('summon');
-        setTimeout(() => {
-          const p = this.pos(ev.spawned);
-          fx.burst(p.x, p.y, '#6a5a7a', 16, 120);
-          this.kick(ev.spawned, { spawn: 1 });
-        }, 50);
+        shown?.foes.add(ev.spawned);
+        this.kick(ev.spawned, { spawn: 1 });
+        const p = this.pos(ev.spawned);
+        fx.burst(p.x, p.y, '#6a5a7a', 16, 120);
         return STEP() + 100;
       }
       case 'toll':
@@ -528,7 +572,15 @@ export const combatScreen = {
     const s = app.state;
     const c = this.c;
     clear(app.ui);
+    this.gauges = {};
     const ui = app.ui;
+    const supplies = this.hpOf('payload', s.supplies);
+    const supplyText = h('b', String(supplies));
+    const supplyBar = bar(supplies, RULES.supplyMax, 'supplies');
+    this.gauges.payload = (v) => {
+      supplyText.textContent = String(v);
+      setBar(supplyBar, v, RULES.supplyMax);
+    };
 
     // HUD
     ui.append(
@@ -536,7 +588,7 @@ export const combatScreen = {
         'div.hud',
         h('span.place', c.label),
         h('span.spacer'),
-        h('span.stat', { title: 'Supplies — unguarded attacks hit these. At zero, the party falls.' }, '⛁ Supplies', h('b', String(s.supplies)), h('div.meter', bar(s.supplies, RULES.supplyMax, 'supplies'))),
+        h('span.stat', { title: 'Supplies — unguarded attacks hit these. At zero, the party falls.' }, '⛁ Supplies', supplyText, h('div.meter', supplyBar)),
         h('span.stat', { title: 'Mana — spent to imbue strikes with gems. Only rest restores it.' }, '✦ Mana', h('b', `${s.mana}`), h('div.meter', { style: { width: '70px' } }, bar(s.mana, s.maxMana, 'mana'))),
         h('span.stat', { title: 'Round' }, '◷', h('b', `${c.round}`)),
       ),
@@ -581,11 +633,15 @@ export const combatScreen = {
     const big = this.foeHeight(e) > 200;
     const cardX = big ? x - (e.bossId === 'white_ox' ? 190 : 150) : x;
     const cardTop = big ? top + 64 : top - 34;
+    // while a round plays out, a foe stands until its own death is played
+    const standing = !this.anim[e.uid]?.dying;
+    const hpBar = bar(this.hpOf(e.uid, e.hp), e.maxHp);
+    this.gauges[e.uid] = (v) => setBar(hpBar, v, e.maxHp);
     const card = h(
       'div.foe',
       { style: { left: `${cardX}px`, top: `${cardTop}px` } },
       h(`div.name${e.identified ? '' : '.unknown'}`, c.phase === 'plan' && !this.playing && e.alive ? h('span.badge', String(this.foeSlots().filter((f) => f.e.alive).findIndex((f) => f.e === e) + 1)) : null, name),
-      bar(e.hp, e.maxHp),
+      hpBar,
     );
     if (e.known && !e.identified) {
       card.append(
@@ -597,7 +653,7 @@ export const combatScreen = {
         ),
       );
     }
-    if (!e.alive) card.style.opacity = '0.3';
+    if (!standing) card.style.opacity = '0.3';
     app.ui.append(card);
 
     // hit area (targeting, tooltip)
@@ -613,7 +669,7 @@ export const combatScreen = {
       onmouseenter: (ev) => this.showTip(e, ev),
       onmouseleave: () => this.hideTip(),
     });
-    if (e.alive) app.ui.append(hit);
+    if (standing) app.ui.append(hit);
 
     // intent / vision
     if (!e.alive || c.phase !== 'plan') return;
@@ -652,7 +708,8 @@ export const combatScreen = {
   heroDom({ m, id, x, y }) {
     const c = this.c;
     const plan = c.plans[id];
-    const down = m.hp <= 0;
+    const hp = this.hpOf(id, m.hp);
+    const down = hp <= 0;
     let planEl = null;
     if (plan && c.phase === 'plan' && !this.playing) {
       const tgt = plan.target ? c.enemies.find((e) => e.uid === plan.target) : null;
@@ -664,14 +721,22 @@ export const combatScreen = {
             : `${cap(plan.action)}${tgt ? ' → ' + shortName(tgt, c) : ''}${plan.gem ? ' ✦' : ''}`;
       planEl = h(`div.plan.${plan.action}`, txt);
     }
+    const hpBar = bar(hp, m.maxHp);
+    const hpText = h('div.hp');
     const card = h(
       'div.hero-card',
-      { style: { left: `${x}px`, bottom: 'auto', top: `${y + 4}px`, opacity: down ? 0.55 : 1 } },
+      { style: { left: `${x}px`, bottom: 'auto', top: `${y + 4}px` } },
       h('div.name', { style: { color: m.kind === 'merc' ? '#c8bca8' : HEROES[m.id]?.color } }, this.mode === 'ally' ? h('span.badge', String(this.heroSlots().findIndex((x) => x.id === id) + 1)) : null, m.name),
-      bar(m.hp, m.maxHp),
-      h('div.hp', down ? 'down' : m.id === 'hestia' ? `${m.hp}/?? · ???` : `${m.hp}/${m.maxHp}`),
+      hpBar,
+      hpText,
       planEl,
     );
+    this.gauges[id] = (v) => {
+      setBar(hpBar, v, m.maxHp);
+      hpText.textContent = v <= 0 ? 'down' : m.id === 'hestia' ? `${v}/?? · ???` : `${v}/${m.maxHp}`;
+      card.style.opacity = v <= 0 ? 0.55 : 1;
+    };
+    this.gauges[id](hp);
     app.ui.append(card);
     if (c.phase === 'plan' && !this.playing && !down) {
       app.ui.append(
@@ -890,12 +955,13 @@ export const combatScreen = {
     // the cart
     const cartA = this.anim.cart;
     const cartShake = cartA && now - cartA.t0 < 300 ? Math.round(Math.sin((now - cartA.t0) / 20) * 4) : 0;
-    drawCart(ctx, 78 + cartShake, FEET + 2, s.supplies / RULES.supplyMax);
+    const supplies = this.hpOf('payload', s.supplies);
+    drawCart(ctx, 78 + cartShake, FEET + 2, supplies / RULES.supplyMax);
     ctx.font = '13px "Pixelify Sans", monospace';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'top';
-    ctx.fillStyle = s.supplies < 25 ? '#ff9a8a' : '#c8bca8';
-    ctx.fillText(`supplies ${s.supplies}`, 78, FEET + 10);
+    ctx.fillStyle = supplies < 25 ? '#ff9a8a' : '#c8bca8';
+    ctx.fillText(`supplies ${supplies}`, 78, FEET + 10);
 
     // plan lines
     if (c.phase === 'plan' && !this.playing) this.drawPlanLines(ctx, t);
@@ -915,7 +981,7 @@ export const combatScreen = {
           dx += Math.round(Math.sin(p * 40) * 4);
         }
       }
-      const down = slot.m.hp <= 0;
+      const down = this.hpOf(slot.id, slot.m.hp) <= 0;
       const bob = down ? 0 : Math.round(Math.sin(t / 520 + slot.x)) * 2;
       ctx.fillStyle = 'rgba(0,0,0,0.35)';
       ctx.fillRect(slot.x - 30, slot.y - 3, 60, 6);
